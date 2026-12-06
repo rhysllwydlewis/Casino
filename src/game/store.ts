@@ -1,0 +1,140 @@
+import { useSyncExternalStore } from 'react';
+import { DEFAULT_STAKE_INDEX, START_BALANCE, STAKES } from '../engine/config';
+import type { FsSpin } from '../engine/freeSpins';
+import type { ChanceResult, ChestResult } from '../engine/cardFeatures';
+
+export type Phase = 'loading' | 'title' | 'idle' | 'spinning' | 'presenting' | 'feature' | 'resetting';
+export type Theme = 'base' | 'free' | 'bonus';
+export type MsgKind = 'info' | 'win' | 'net-win' | 'returned' | 'partial' | 'none' | 'error' | 'feature';
+export type Modal = null | 'paytable' | 'rules' | 'settings' | 'dev' | 'stakes';
+
+export interface FsHud {
+  spinsLeft: number;
+  spinsDone: number;
+  total: number;
+  multiplier: number;
+  houses: number[];
+  hotels: boolean[];
+  banner: string | null;
+}
+
+export interface TourHud {
+  rollsLeft: number;
+  mult: number;
+  total: number;
+  pot: number;
+  banner: string | null;
+  canRoll: boolean;
+  owned: Record<number, number>;
+  sub: string | null;
+}
+
+export type OverlayState =
+  | null
+  | { kind: 'fsIntro'; spins: number; trigger: number; source: 'reels' | 'chance' }
+  | { kind: 'fsSummary'; total: number; spins: number; hotels: number; multiplier: number; stake: number; retriggers: number }
+  | { kind: 'tourIntro'; rolls: number; source: 'reels' | 'chance' }
+  | { kind: 'tourSummary'; total: number; rolls: number; stake: number; jackpots: string[]; multiplier: number }
+  | { kind: 'chest'; result: ChestResult; stake: number }
+  | { kind: 'chance'; result: ChanceResult; stake: number }
+  | { kind: 'bigwin'; tier: 'big' | 'mega' | 'epic'; amount: number; stake: number }
+  | { kind: 'jackpot'; level: 'MINI' | 'MINOR' | 'MAJOR' | 'GRAND'; amount: number; stake: number }
+  | { kind: 'maxwin'; amount: number };
+
+export interface GameState {
+  phase: Phase;
+  theme: Theme;
+  balance: number;
+  stakeIndex: number;
+  lastWin: number;
+  roundWin: number;
+  sessionNet: number;
+  sessionStaked: number;
+  sessionReturned: number;
+  rounds: number;
+  turbo: boolean;
+  message: { text: string; sub?: string; kind: MsgKind };
+  modal: Modal;
+  overlay: OverlayState;
+  fs: FsHud | null;
+  tour: TourHud | null;
+  tourActive: boolean;
+  /** Forced developer round in progress: all stats are excluded. */
+  forced: string | null;
+  devEnabled: boolean;
+  fsSpin: FsSpin | null;
+  audioReady: boolean;
+  fullscreen: boolean;
+  loadProgress: number;
+  loadLabel: string;
+  jackpotFlash: string | null;
+  winLines: { text: string } | null;
+  ctaReset: boolean;
+}
+
+export const initialState = (): GameState => ({
+  phase: 'loading',
+  theme: 'base',
+  balance: START_BALANCE,
+  stakeIndex: DEFAULT_STAKE_INDEX,
+  lastWin: 0,
+  roundWin: 0,
+  sessionNet: 0,
+  sessionStaked: 0,
+  sessionReturned: 0,
+  rounds: 0,
+  turbo: false,
+  message: { text: 'PLACE YOUR BET', kind: 'info' },
+  modal: null,
+  overlay: null,
+  fs: null,
+  tour: null,
+  tourActive: false,
+  forced: null,
+  devEnabled: new URLSearchParams(location.search).has('dev'),
+  fsSpin: null,
+  audioReady: false,
+  fullscreen: false,
+  loadProgress: 0,
+  loadLabel: 'Preparing the table',
+  jackpotFlash: null,
+  winLines: null,
+  ctaReset: false,
+});
+
+type Listener = () => void;
+class Store {
+  state: GameState = initialState();
+  private ls = new Set<Listener>();
+  get = () => this.state;
+  set(patch: Partial<GameState>) {
+    this.state = { ...this.state, ...patch };
+    this.ls.forEach((l) => l());
+  }
+  subscribe = (l: Listener) => {
+    this.ls.add(l);
+    return () => this.ls.delete(l);
+  };
+}
+
+export const store = new Store();
+
+export function useGame<T>(sel: (s: GameState) => T): T {
+  return useSyncExternalStore(store.subscribe, () => sel(store.state));
+}
+
+export const stakeOf = (s: GameState) => STAKES[s.stakeIndex];
+
+const nf = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nf0 = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: 0, maximumFractionDigits: 0 });
+
+/** Formats integer pence as GBP. */
+export function gbp(pence: number, compact = false): string {
+  if (compact && pence % 100 === 0) return nf0.format(pence / 100);
+  return nf.format(pence / 100);
+}
+
+export function signedGbp(pence: number): string {
+  if (pence === 0) return gbp(0);
+  return (pence > 0 ? '+' : '−') + gbp(Math.abs(pence));
+}
