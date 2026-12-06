@@ -1,4 +1,4 @@
-import { crown, star4, text, bevelText, DEFS } from './svgkit';
+import { text, DEFS } from './svgkit';
 
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -204,15 +204,14 @@ export function beamsLayer(): string {
 /** The game title. Letters are outline paths, so it never depends on font loading. */
 export function logoSvg(): string {
   const body = `
-  <defs><linearGradient id="redT" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6a6a"/><stop offset=".5" stop-color="#d12a38"/><stop offset="1" stop-color="#7a0f1e"/></linearGradient></defs>
   <g filter="url(#sh)">
-    ${crown(380, 22, 54)}
+    <rect x="30" y="6" width="700" height="128" rx="26" fill="#e3191f" stroke="#111" stroke-width="7"/>
   </g>
-  ${text('MONOPOLY', { x: 380, y: 126, size: 112, w: 'k', anchor: 'middle', spacing: 6, fill: '#2b0610', stroke: '#2b0610', sw: 13, filter: 'sh' })}
-  ${text('MONOPOLY', { x: 380, y: 126, size: 112, w: 'k', anchor: 'middle', spacing: 6, fill: 'url(#gold)', stroke: '#fff4b0', sw: 3.4 })}
-  <g filter="url(#sh)"><path d="M70 150 H690 L672 186 H88Z" fill="url(#redH)" stroke="url(#gold)" stroke-width="3"/></g>
-  ${bevelText('GRAND FORTUNE', { x: 380, y: 178, size: 33, w: 'k', anchor: 'middle', spacing: 7, depth: 1 })}
-  <path d="M40 168 H70 M690 168 H720" stroke="url(#gold)" stroke-width="3"/>
-  ${star4(60, 168, 9, '#fff6c4')}${star4(700, 168, 9, '#fff6c4')}`;
+  <rect x="42" y="18" width="676" height="104" rx="18" fill="none" stroke="#fff" stroke-width="3" stroke-opacity=".85"/>
+  ${text('MONOPOLY', { x: 380, y: 106, size: 94, w: 'k', anchor: 'middle', spacing: 5, fill: '#fff', stroke: '#111', sw: 7 })}
+  <g filter="url(#sh)">
+    <rect x="150" y="138" width="460" height="46" rx="9" fill="#111" stroke="#fff" stroke-width="3"/>
+  </g>
+  ${text('GRAND FORTUNE', { x: 380, y: 172, size: 31, w: 'k', anchor: 'middle', spacing: 7, fill: '#fff' })}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 0 820 200" width="100%" height="100%"><defs>${DEFS}</defs>${body}</svg>`;
 }

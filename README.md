@@ -86,3 +86,8 @@ strips and fixed weights. Nothing reads the balance, the history or the stake, s
 return is about **96%** at every stake (50 million simulated spins: 96.25% ± 0.24%; exact base game 54.28%, bonus
 features about 41.9%; hit frequency 26.2%). The base-game return is computed exactly; features are measured by
 simulation of the real engine (see [docs/SIMULATION.md](docs/SIMULATION.md)).
+
+
+## Art
+
+The symbol art is a photographic pack: pewter-style tokens, plastic houses and hotels, dice, keys and paper money were generated with Higgsfield (Soul) and cut out onto transparency; the title-deed and Chance/Community Chest cards, logo and lettering are original SVG. Sources and the cut-out step live in `src/assets/art` (384px WebP, inlined at build time via `src/render/art.ts`). Nothing is taken from Hasbro's artwork; this remains an unofficial, non-affiliated demonstration.

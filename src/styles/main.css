@@ -410,3 +410,27 @@ b { font-weight: 700; }
   .rays { animation: none !important; }
   .env .layer { transform: scale(1.04); }
 }
+
+/* Real-game look: a photographed Monopoly table under the cabinet */
+.env { background: #0b0a08; }
+.env .layer.table { inset: -6%; background-size: cover; background-position: center; filter: blur(2.5px) saturate(1.05) brightness(.62); }
+.env .vignette { background: radial-gradient(ellipse at 50% 45%, rgba(0, 0, 0, .1) 35%, rgba(0, 0, 0, .78) 100%); }
+
+/* Printed-card panels, like a Chance or Community Chest card */
+.plaque { background: #f4efdb; border: 6px solid #111; border-radius: 14px; box-shadow: 0 0 0 3px #fff, 0 26px 70px rgba(0, 0, 0, .85); overflow: hidden; }
+.plaque::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 16px; background: #e3191f; border-bottom: 4px solid #111; }
+.plaque > .corner { display: none; }
+.plaque .eyebrow { color: #111; margin-top: 12px; }
+.plaque h2 { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: #e3191f; -webkit-text-stroke: 2px #111; paint-order: stroke fill; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .25)); }
+.plaque p { color: #1a1a1a; }
+.plaque p.hint { color: #333; opacity: 1; }
+.plaque .chest-total { color: #111; }
+.plaque .chest-total b { color: #e3191f; }
+.plaque .chest-total .follow { color: #1c5fb0; }
+
+/* Real chest photograph for the Community Chest picker */
+.chest .box { background: var(--art-chest) center / contain no-repeat; border: 0; box-shadow: none; top: 4%; left: 0; right: 0; bottom: 0; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .45)); }
+.chest .box::after, .chest .lid { display: none; }
+.chest.open .box { opacity: .45; transform: scale(.92); }
+.chest .prize { top: 36%; color: #fff; background: #111; border: 2px solid #fff; border-radius: 6px; padding: 2px 8px; width: max-content; margin: 0 auto; }
+.chest.dbl .prize { background: #e3191f; color: #fff; }

@@ -1,3 +1,4 @@
+import { ART } from '../render/art';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { audio } from '../audio/audio';
 import { JACKPOT_LEVELS, JACKPOTS, STAKES, type JackpotLevel } from '../engine/config';
@@ -5,7 +6,7 @@ import { PLOTS } from '../engine/freeSpins';
 import { GROUPS } from '../engine/boardData';
 import { game } from '../game/controller';
 import { gbp, signedGbp, store, useGame } from '../game/store';
-import { beamsLayer, frameLayer, logoSvg, mayfairLayer, skylineLayer, skyLayer } from '../render/scene';
+import { beamsLayer, logoSvg } from '../render/scene';
 import { fx } from '../render/fx';
 import { DevPanel } from '../dev/DevPanel';
 import { Icon, IconDefs } from './icons';
@@ -13,10 +14,6 @@ import { useTween } from './hooks';
 import { Modals } from './Modals';
 import { Overlays } from './Overlays';
 
-const SKY = skyLayer();
-const SKYLINE = skylineLayer();
-const MAYFAIR = mayfairLayer();
-const FRAME = frameLayer();
 const BEAMS = beamsLayer();
 const LOGO = logoSvg();
 
@@ -59,11 +56,8 @@ function Environment() {
   }, []);
   return (
     <div ref={ref} className={`env theme-${theme}`} aria-hidden="true">
-      <div className="layer sky" style={{ ['--d' as string]: 0.3 }} dangerouslySetInnerHTML={{ __html: SKY }} />
-      <div className="layer skyline" style={{ ['--d' as string]: 0.7 }} dangerouslySetInnerHTML={{ __html: SKYLINE }} />
+      <div className="layer table" style={{ ['--d' as string]: 0.5, backgroundImage: `url(${ART.table})` }} />
       <div className="layer beams" style={{ ['--d' as string]: 0.7 }} dangerouslySetInnerHTML={{ __html: BEAMS }} />
-      <div className="layer mayfair" style={{ ['--d' as string]: 1.2 }} dangerouslySetInnerHTML={{ __html: MAYFAIR }} />
-      <div className="layer hall" style={{ ['--d' as string]: 2 }} dangerouslySetInnerHTML={{ __html: FRAME }} />
       <div className="vignette" />
     </div>
   );
