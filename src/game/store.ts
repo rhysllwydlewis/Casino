@@ -70,6 +70,9 @@ export interface GameState {
   jackpotFlash: string | null;
   winLines: { text: string } | null;
   ctaReset: boolean;
+  /** Autoplay: on while true; autoCount counts the spins played in this run. */
+  auto: boolean;
+  autoCount: number;
 }
 
 export const initialState = (): GameState => ({
@@ -100,6 +103,8 @@ export const initialState = (): GameState => ({
   jackpotFlash: null,
   winLines: null,
   ctaReset: false,
+  auto: false,
+  autoCount: 0,
 });
 
 type Listener = () => void;

@@ -434,3 +434,39 @@ b { font-weight: 700; }
 .chest.open .box { opacity: .45; transform: scale(.92); }
 .chest .prize { top: 36%; color: #fff; background: #111; border: 2px solid #fff; border-radius: 6px; padding: 2px 8px; width: max-content; margin: 0 auto; }
 .chest.dbl .prize { background: #e3191f; color: #fff; }
+
+/* Hold to autoplay */
+.spin { position: relative; touch-action: none; }
+.spin .spin-hold { position: absolute; inset: -7px; border-radius: 50%; border: 5px solid transparent; pointer-events: none; }
+.spin.holding .spin-hold { border-top-color: #fff; border-right-color: #fff; animation: holdring .6s linear forwards; }
+@keyframes holdring { from { transform: rotate(0); opacity: .4; } to { transform: rotate(360deg); opacity: 1; } }
+.spin.auto { background: radial-gradient(circle at 50% 35%, #7bf0b0, #12874f 70%); animation: autopulse 1.4s ease-in-out infinite; }
+.spin .auto-count { position: absolute; top: -10px; right: -6px; min-width: 26px; padding: 2px 6px; border-radius: 14px; background: #111; color: #fff; border: 2px solid #fff; font: 700 13px/1.2 var(--serif); }
+@keyframes autopulse { 50% { box-shadow: 0 0 26px 6px rgba(80, 240, 150, .7); } }
+@media (prefers-reduced-motion: reduce) { .spin.auto { animation: none; } .spin.holding .spin-hold { animation: none; border-color: #fff; } }
+
+/* ===== Bright London / navy and gold theme (reference: the supplied pack) ===== */
+:root { --ink: #050b1c; }
+.env { background: #7fb2e5; }
+.env .layer.table { inset: -3%; filter: saturate(1.08) brightness(.95); }
+.env .vignette { background: radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(5, 11, 28, .55) 100%), linear-gradient(180deg, rgba(5, 11, 28, 0) 62%, rgba(5, 11, 28, .85)); }
+.reel-well { background: radial-gradient(90% 90% at 50% 40%, #12306a, #050c1e); }
+.reel-bg i { background: linear-gradient(180deg, #0f2a5c, #0a1c40 55%, #050f2a); box-shadow: inset 0 0 22px rgba(0, 0, 0, .7), inset 0 0 0 1.5px rgba(232, 184, 58, .55), inset 0 2px 0 rgba(255, 255, 255, .12); opacity: 1; }
+.reel-shade { background: linear-gradient(180deg, rgba(0, 0, 0, .3), transparent 12%, transparent 88%, rgba(0, 0, 0, .3)); }
+.panel { background: linear-gradient(180deg, rgba(5, 11, 28, 0), rgba(5, 11, 28, .88) 22%, #050b1c); }
+.tool, .step { background: radial-gradient(circle at 35% 25%, #1c3a78, #0a1736); }
+.ro, .stake-val { background: linear-gradient(180deg, #030a1a, #0b1d44); }
+.stake-menu { background: linear-gradient(180deg, #0d2250, #050c1e); }
+.stake-menu button { background: #12306a; }
+.jp { border: 3px solid #f3cf6a; box-shadow: 0 5px 14px rgba(0, 0, 0, .55), inset 0 0 0 2px rgba(60, 36, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -10px 20px rgba(0, 0, 0, .3); border-radius: 14px; }
+.jp-mini { --c1: #f3cf6a; --c2: #7a2fb8; --c3: #2c0f4d; }
+.jp-minor { --c1: #f3cf6a; --c2: #2a62d0; --c3: #0b1f5a; }
+.jp-major { --c1: #f3cf6a; --c2: #1d9a52; --c3: #07401f; }
+.jp-grand { --c1: #fff3b0; --c2: #c4202f; --c3: #4a0814; }
+.jp-name { color: #ffe9a0; }
+.spin-core { background: radial-gradient(circle at 35% 25%, #ff7468, #d1121c 55%, #6e0710); }
+.spin.spinning .spin-core { background: radial-gradient(circle at 35% 25%, #ff9a52, #c24a10 55%, #5a1a00); }
+.spin.presenting .spin-core { background: radial-gradient(circle at 35% 25%, #ffd36a, #b57a10 55%, #4a2c00); }
+.spin.auto { background: none; }
+.spin.auto .spin-core { background: radial-gradient(circle at 50% 30%, #7bf0b0, #12874f 70%, #06402a); }
+.title { filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .65)); }

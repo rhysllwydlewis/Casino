@@ -1,4 +1,4 @@
-import { text, DEFS } from './svgkit';
+import { star4, text, DEFS } from './svgkit';
 
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -203,15 +203,26 @@ export function beamsLayer(): string {
 
 /** The game title. Letters are outline paths, so it never depends on font loading. */
 export function logoSvg(): string {
+  const hex = (i: number) => `M${70 + i} ${8 + i} H${690 - i} L${738 - i} ${70} L${690 - i} ${132 - i} H${70 + i} L${22 + i} ${70}Z`;
   const body = `
+  <defs>
+    <linearGradient id="lgRed" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a52"/><stop offset=".45" stop-color="#d1121c"/><stop offset="1" stop-color="#7d0610"/></linearGradient>
+    <linearGradient id="lgWhite" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#f1ece0"/><stop offset="1" stop-color="#bdb6a4"/></linearGradient>
+  </defs>
   <g filter="url(#sh)">
-    <rect x="30" y="6" width="700" height="128" rx="26" fill="#e3191f" stroke="#111" stroke-width="7"/>
+    <path d="${hex(0)}" fill="url(#goldD)" stroke="#4a2c00" stroke-width="3"/>
+    <path d="${hex(9)}" fill="url(#lgRed)" stroke="#5a0610" stroke-width="2.5"/>
+    <path d="${hex(15)}" fill="none" stroke="#ffd9a0" stroke-opacity=".7" stroke-width="1.6"/>
   </g>
-  <rect x="42" y="18" width="676" height="104" rx="18" fill="none" stroke="#fff" stroke-width="3" stroke-opacity=".85"/>
-  ${text('MONOPOLY', { x: 380, y: 106, size: 94, w: 'k', anchor: 'middle', spacing: 5, fill: '#fff', stroke: '#111', sw: 7 })}
+  <path d="M96 22 H664 L700 54 H60Z" fill="#fff" opacity=".16"/>
+  ${text('MONOPOLY', { x: 380, y: 106, size: 96, w: 'k', anchor: 'middle', spacing: 4, fill: '#1a0b3a', stroke: '#1a0b3a', sw: 12 })}
+  ${text('MONOPOLY', { x: 380, y: 104, size: 96, w: 'k', anchor: 'middle', spacing: 4, fill: 'url(#lgWhite)', stroke: '#2a1450', sw: 3 })}
   <g filter="url(#sh)">
-    <rect x="150" y="138" width="460" height="46" rx="9" fill="#111" stroke="#fff" stroke-width="3"/>
+    <path d="M120 138 H640 L660 162 L640 188 H120 L100 162Z" fill="url(#goldD)" stroke="#4a2c00" stroke-width="2.5"/>
+    <path d="M126 143 H634 L648 162 L634 183 H126 L112 162Z" fill="url(#gold)" opacity=".85"/>
   </g>
-  ${text('GRAND FORTUNE', { x: 380, y: 172, size: 31, w: 'k', anchor: 'middle', spacing: 7, fill: '#fff' })}`;
+  ${text('GRAND FORTUNE', { x: 380, y: 174, size: 34, w: 'k', anchor: 'middle', spacing: 6, fill: '#2b1500' })}
+  <path d="M84 162 L100 162 M660 162 L676 162" stroke="url(#gold)" stroke-width="4"/>
+  ${star4(70, 162, 8, '#fff6c4')}${star4(690, 162, 8, '#fff6c4')}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 0 820 200" width="100%" height="100%"><defs>${DEFS}</defs>${body}</svg>`;
 }

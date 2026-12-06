@@ -1,6 +1,6 @@
 import type { SymbolId } from '../engine/config';
 import { ART, type ArtId } from './art';
-import { svg, text } from './svgkit';
+import { bevelText, crown, svg, text } from './svgkit';
 
 /**
  * Symbols are drawn the way the real game looks: photographed pewter tokens, glossy plastic houses and hotels,
@@ -39,16 +39,14 @@ function card(band: string, bandContent: string, face: string, rot = 0): string 
     ${bandContent}${face}</g>`;
 }
 
-function rank(letter: string, band: string, size: number, light = false): string {
-  return svg(
-    card(
-      band,
-      `${text(light ? 'TITLE DEED' : 'TITLE DEED', { x: 100, y: 34, size: 8.5, w: 'b', anchor: 'middle', spacing: 1, fill: light ? INK : '#fff' })}
-      ${text('FORTUNE', { x: 100, y: 54, size: 12, w: 'k', anchor: 'middle', spacing: 1.4, fill: light ? INK : '#fff' })}`,
-      `${text(letter, { x: 100, y: 143, size: size, w: 'k', anchor: 'middle', fill: INK })}
-      <line x1="52" y1="160" x2="148" y2="160" stroke="${INK}" stroke-width="1"/><line x1="52" y1="168" x2="148" y2="168" stroke="${INK}" stroke-width="1"/>`,
-    ),
-  );
+function rank(letter: string, kind: 'gold' | 'red' | 'blue', size: number, crownOn = false): string {
+  const face = kind === 'red' ? 'url(#red)' : kind === 'blue' ? 'url(#navy)' : 'url(#gold)';
+  const edge = kind === 'red' ? '#f6d46a' : kind === 'blue' ? '#f6d46a' : '#6b4300';
+  return svg(`
+    <ellipse cx="100" cy="110" rx="70" ry="60" fill="url(#glowY)" opacity=".28"/>
+    ${bevelText(letter, { x: 100, y: 100 + size * 0.36, size, w: 'k', anchor: 'middle', face, edge, depth: size * 0.04 })}
+    ${crownOn ? crown(100, 34, 50) : ''}
+  `);
 }
 
 function deed(id: 'DEED_MF' | 'DEED_PL'): string {
@@ -67,21 +65,21 @@ function deed(id: 'DEED_MF' | 'DEED_PL'): string {
 }
 
 export const SYMBOL_SVG: Record<SymbolId, string> = {
-  TEN: rank('10', '#955436', 74),
-  JACK: rank('J', '#aae0fa', 92, true),
-  QUEEN: rank('Q', '#d93a96', 88),
-  KING: rank('K', '#f7941d', 92, true),
-  ACE: rank('A', '#ed1b24', 96),
+  TEN: rank('10', 'blue', 120),
+  JACK: rank('J', 'gold', 150),
+  QUEEN: rank('Q', 'gold', 150),
+  KING: rank('K', 'gold', 140, true),
+  ACE: rank('A', 'red', 150),
   HOUSES: svg(piece('houses', { w: 212, y: 10 })),
   TRAIN: svg(piece('train', { w: 212, y: 2, sh: 0.4 })),
   CAR: svg(piece('car', { w: 212, y: 4, sh: 0.4 })),
   DEED_PL: deed('DEED_PL'),
   DEED_MF: deed('DEED_MF'),
-  HAT: svg(piece('hat', { w: 214, y: -8 })),
-  KEY: svg(piece('key', { w: 222, y: -14, sh: 0.2 })),
-  VAULT: svg(piece('vault', { w: 216, y: -8, sh: 0.36 })),
+  HAT: svg(piece('hat', { w: 226, y: -16 })),
+  KEY: svg(piece('key', { w: 250, y: -26, sh: 0.2 })),
+  VAULT: svg(piece('vault', { w: 238, y: -20, sh: 0.3 })),
   HOTEL: svg(piece('hotel', { w: 216, y: 0, sh: 0.4 })),
-  TYCOON: svg(piece('tycoon', { w: 218, y: -12 })),
+  TYCOON: svg(piece('tycoon', { w: 232, y: -22 })),
   WILD: svg(`${piece('crown', { w: 170, y: -4 })}${banner('WILD', 138, 30, '#e3191f', 168)}`),
   SCATTER: svg(`${piece('dice', { w: 170, y: -6 })}${banner('SCATTER', 144, 22, '#e3191f', 176)}`),
   CHANCE: svg(

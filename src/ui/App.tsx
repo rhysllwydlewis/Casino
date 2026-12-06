@@ -198,20 +198,53 @@ function SpinButton() {
   const phase = useGame((s) => s.phase);
   const balance = useGame((s) => s.balance);
   const idx = useGame((s) => s.stakeIndex);
+  const auto = useGame((s) => s.auto);
+  const autoCount = useGame((s) => s.autoCount);
   const broke = balance < STAKES[idx] && phase === 'idle';
-  const label = phase === 'spinning' ? 'STOP' : phase === 'presenting' ? 'SKIP' : 'SPIN';
-  const enabled = phase === 'idle' || phase === 'spinning' || phase === 'presenting';
+  const label = auto ? 'AUTO' : phase === 'spinning' ? 'STOP' : phase === 'presenting' ? 'SKIP' : 'SPIN';
+  const enabled = auto || phase === 'idle' || phase === 'spinning' || phase === 'presenting';
+  const [holding, setHolding] = useState(false);
+  const timer = useRef<number | null>(null);
+  const fired = useRef(false);
+  const clear = () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
+    setHolding(false);
+  };
+  const down = () => {
+    if (store.state.auto) return;
+    fired.current = false;
+    setHolding(true);
+    timer.current = window.setTimeout(() => {
+      fired.current = true;
+      setHolding(false);
+      void game.startAuto();
+    }, 600);
+  };
   return (
     <button
-      className={`spin ${phase} ${broke ? 'broke' : ''}`}
-      aria-label={label === 'SPIN' ? 'Spin the reels' : label === 'STOP' ? 'Stop the reels' : 'Skip the win presentation'}
+      className={`spin ${phase} ${broke ? 'broke' : ''} ${auto ? 'auto' : ''} ${holding ? 'holding' : ''}`}
+      aria-label={auto ? 'Stop autoplay' : label === 'SPIN' ? 'Spin the reels. Hold to start autoplay' : label === 'STOP' ? 'Stop the reels' : 'Skip the win presentation'}
       disabled={!enabled}
-      onClick={() => void game.onSpinPressed()}
+      onPointerDown={down}
+      onPointerUp={clear}
+      onPointerLeave={clear}
+      onPointerCancel={clear}
+      onContextMenu={(e) => e.preventDefault()}
+      onClick={() => {
+        if (fired.current) {
+          fired.current = false;
+          return;
+        }
+        void game.onSpinPressed();
+      }}
     >
       <span className="spin-ring" />
+      <span className="spin-hold" />
       <span className="spin-core">
-        <Icon name={phase === 'spinning' ? 'stop' : 'spin'} size={46} />
+        <Icon name={auto ? 'stop' : phase === 'spinning' ? 'stop' : 'spin'} size={46} />
         <em>{label}</em>
+        {auto && <small className="auto-count">{autoCount}</small>}
       </span>
     </button>
   );
@@ -390,6 +423,7 @@ export function App() {
         void game.onSpinPressed();
       } else if (e.key === 'ArrowUp') game.stakeStep(1);
       else if (e.key === 'ArrowDown') game.stakeStep(-1);
+      else if (e.key === 'a' || e.key === 'A') { if (s.auto) game.stopAuto('Autoplay stopped'); else void game.startAuto(); }
       else if (e.key.toLowerCase() === 'm') audio.setMuted(!audio.settings.muted);
       else if (e.key.toLowerCase() === 'f') void game.toggleFullscreen();
     };

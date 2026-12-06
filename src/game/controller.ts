@@ -161,6 +161,11 @@ export class GameController {
   async onSpinPressed() {
     await audio.unlock();
     const s = store.state;
+    if (s.auto) {
+      this.stopAuto('Autoplay stopped');
+      if (s.phase === 'spinning') this.reels.skip();
+      return;
+    }
     if (s.phase === 'spinning') {
       this.reels.skip();
       return;
@@ -171,6 +176,41 @@ export class GameController {
     }
     if (s.phase !== 'idle') return;
     void this.spin();
+  }
+
+  /** Hold the spin button to start autoplay. It stops on a feature, a big win, a low balance or any press. */
+  async startAuto() {
+    await audio.unlock();
+    if (store.state.auto || store.state.phase === 'loading' || store.state.phase === 'title') return;
+    store.set({ auto: true, autoCount: 0 });
+    this.msg('AUTOPLAY ON', 'info', 'Press the button to stop');
+    if (store.state.phase === 'idle') void this.spin();
+  }
+
+  stopAuto(reason?: string) {
+    if (!store.state.auto) return;
+    store.set({ auto: false });
+    if (reason) this.msg(reason.toUpperCase(), 'info');
+  }
+
+  /** Decides after each round whether autoplay carries on. */
+  private autoNext(result: RoundResult) {
+    if (!store.state.auto) return;
+    const bigWin = result.totalWin >= result.stake * 50;
+    if (result.features.length || bigWin || result.capped) {
+      this.stopAuto(result.features.length ? 'Autoplay stopped: feature played' : 'Autoplay stopped: big win');
+      return;
+    }
+    if (!this.wallet.canAfford(this.stake)) {
+      this.stopAuto('Autoplay stopped: balance too low');
+      return;
+    }
+    store.set({ autoCount: store.state.autoCount + 1 });
+    const ep = this.epoch;
+    const delay = result.totalWin > 0 ? 1100 : 350;
+    setTimeout(() => {
+      if (ep === this.epoch && store.state.auto && store.state.phase === 'idle') void this.spin();
+    }, delay);
   }
 
   forceNext(id: string | null) {
@@ -251,6 +291,7 @@ export class GameController {
     else this.msg(`WIN ${gbp(total)}`, 'net-win', `Net ${signedGbp(net)} on a ${gbp(stake, true)} stake`);
     if (result.forced) this.msg(`TEST ROUND RESULT ${gbp(total)}`, 'info', 'Forced developer round: excluded from session statistics');
     this.checkBroke();
+    this.autoNext(result);
   }
 
   private checkBroke() {
@@ -585,7 +626,7 @@ export class GameController {
   /** Returns the demo to its opening state, whatever is happening. Safe during any animation. */
   async resetDemo() {
     this.epoch++;
-    store.set({ phase: 'resetting' });
+    store.set({ phase: 'resetting', auto: false, autoCount: 0 });
     for (const t of [...this.timers]) t.resolve();
     this.timers.clear();
     cancelOverlays();
