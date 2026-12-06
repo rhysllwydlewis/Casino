@@ -1,3 +1,4 @@
+import 'pixi.js/unsafe-eval';
 import '@fontsource/cinzel/700.css';
 import '@fontsource/cinzel/900.css';
 import '@fontsource/cormorant-garamond/600.css';
