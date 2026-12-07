@@ -7,6 +7,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles/main.css';
 import './styles/overdrive.css';
+import './styles/lobby.css';
 import { startPrefsSync } from './game/prefsSync';
 import { ART_URL } from './render/art';
 import { App } from './ui/App';

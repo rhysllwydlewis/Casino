@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { enterGame, waitIdle } from './helpers';
+import { enterGame, passLobby, waitIdle } from './helpers';
 
 const sw = (page: Page) => page.getByRole('switch', { name: 'OVERDRIVE' });
 const pence = (text: string) => Math.round(parseFloat(text.replace(/[^0-9.-]/g, '')) * 100);
@@ -186,6 +186,7 @@ test.describe('OVERDRIVE overlays and Power Grid', () => {
     await enterGame(page);
     await sw(page).click();
     await page.reload();
+    await passLobby(page);
     await page.locator('.enter').waitFor({ timeout: 60_000 });
     await page.locator('.enter').click({ force: true });
     await expect(page.locator('.ro.balance')).toBeVisible();

@@ -16,6 +16,7 @@ import { Icon, IconDefs } from './icons';
 import { useTween } from './hooks';
 import { Modals } from './Modals';
 import { Overlays } from './Overlays';
+import { Lobby } from '../lobby/Lobby';
 
 const BEAMS = beamsLayer();
 const LOGO_FALLBACK = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(logoSvg());
@@ -497,14 +498,18 @@ function TourHud() {
 // ------------------------------------------------------------------------------------------------------
 // Loading and title
 // ------------------------------------------------------------------------------------------------------
-function Intro() {
+function Intro({ lobbyOpen }: { lobbyOpen: boolean }) {
+  const enterRef = useRef<HTMLButtonElement>(null);
   const phase = useGame((s) => s.phase);
   const p = useGame((s) => s.loadProgress);
   const label = useGame((s) => s.loadLabel);
   const [gone, setGone] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  if (gone) return null;
   const ready = phase !== 'loading';
+  useEffect(() => {
+    if (!gone && ready && !lobbyOpen) enterRef.current?.focus();
+  }, [gone, ready, lobbyOpen]);
+  if (gone) return null;
   const begin = async () => {
     setLeaving(true);
     await game.start();
@@ -521,7 +526,7 @@ function Intro() {
             <div className="lab">{label}…</div>
           </div>
         ) : (
-          <button className="enter" onClick={() => void begin()} autoFocus>
+          <button className="enter" ref={enterRef} onClick={() => void begin()}>
             <span>ENTER THE TABLE</span>
           </button>
         )}
@@ -566,6 +571,8 @@ export function App() {
   const devEnabled = useGame((s) => s.devEnabled);
   const theme = useGame((s) => s.theme);
   const od = useGame((s) => s.od && !s.fs);
+  // The lobby is the first screen. The game loads behind it, so it is usually ready by the time Play is pressed.
+  const [lobby, setLobby] = useState(true);
 
   useEffect(() => {
     if (started.current) return;
@@ -654,7 +661,8 @@ export function App() {
 
   const memo = useMemo(() => <IconDefs />, []);
   return (
-    <div className={`app theme-${theme} ${od ? 'od-on' : ''}`}>
+    <>
+    <div className={`app theme-${theme} ${od ? 'od-on' : ''}`} inert={lobby}>
       {memo}
       <Environment />
       <Cabinet hostRef={hostRef} />
@@ -672,7 +680,9 @@ export function App() {
         <button className="dev-tab" onClick={() => store.set({ modal: 'dev' })} aria-label="Open developer tools"><Icon name="wrench" size={20} /></button>
       )}
       {devEnabled && modal === 'dev' && <DevPanel />}
-      <Intro />
+      <Intro lobbyOpen={lobby} />
     </div>
+    {lobby && <Lobby onEnter={() => setLobby(false)} />}
+    </>
   );
 }

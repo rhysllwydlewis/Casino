@@ -1,8 +1,17 @@
 import { expect, type Page } from '@playwright/test';
 
-/** Open the game, pass the title screen, and wait for the reels to be ready. */
+/** The casino lobby opens first. Its Play button is the only control; it leads to the game's title screen. */
+export async function passLobby(page: Page): Promise<void> {
+  const play = page.locator('.lobby-play');
+  await play.waitFor({ state: 'visible', timeout: 60_000 });
+  await play.click({ force: true });
+  await page.locator('.lobby').waitFor({ state: 'detached', timeout: 10_000 });
+}
+
+/** Open the game, pass the lobby and the title screen, and wait for the reels to be ready. */
 export async function enterGame(page: Page, query = ''): Promise<void> {
   await page.goto(`/${query}`);
+  await passLobby(page);
   const enter = page.locator('.enter');
   await enter.waitFor({ state: 'visible', timeout: 60_000 });
   await enter.click({ force: true });

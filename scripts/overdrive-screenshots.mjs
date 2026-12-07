@@ -17,6 +17,8 @@ async function open(viewport, { mobile = false, reduced = false } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: mobile, isMobile: mobile, reducedMotion: reduced ? 'reduce' : 'no-preference' });
   const page = await ctx.newPage();
   await page.goto(`${URL_}/?dev=1`);
+  await page.waitForSelector('.lobby-play', { timeout: 60000 });
+  await page.click('.lobby-play', { force: true });
   await page.waitForSelector('.enter', { timeout: 60000 });
   await page.click('.enter', { force: true });
   await page.waitForSelector('.ro.balance');
