@@ -70,12 +70,37 @@ six free spins.
 ### Maximum win
 The total from one paid spin, including every feature it starts, is limited to 10,000× the stake.
 
+### OVERDRIVE (optional)
+OVERDRIVE is a switch beside the spin button. It is **off every time the page loads** and is never switched on for you.
+It can be changed only when the game is completely idle: not while the reels turn, a win is shown, or free spins, the
+Grand Tour, a chest, a card, a jackpot or Power Grid is running. The **O** key does the same as the switch.
+
+* **Cost.** With OVERDRIVE on, each paid spin costs the base stake plus an equal extra stake. The screen shows base,
+  OVERDRIVE and total. The total is taken once. If the balance covers the base stake but not the total, the spin is
+  refused with a message and nothing is taken.
+* **What the base stake pays.** Reel strips, paylines, pays and base features are exactly the same as with OVERDRIVE
+  off. Base wins are worked out from the base stake only.
+* **Reel overlays.** After each paid spin, every reel independently has a 35% chance of an overlay. The result is
+  decided before the reels turn. The overlays never change a symbol or a pay.
+* **Surge.** Three overlays pay 0.5× the OVERDRIVE stake. Four overlays pay 4× the OVERDRIVE stake.
+* **OVERDRIVE: POWER GRID.** Five overlays (about one spin in 190) start a feature with five reactors. Press
+  **Charge grid** (or Space or Enter) for each pulse. Cash awards, multipliers and full reactors are shown as they are
+  won. A full reactor pays its cash × (1 + multiplier steps) plus a core bonus. All five full pays a full-grid award.
+  Power Grid pays at most 5,000× the OVERDRIVE stake. The result screen lists every reactor.
+* **Free spins and Power Grid** take no extra stake. Free spins are played at the base stake.
+* **Honest results.** The message compares what was paid with the **total** stake. A round can pay something and still
+  be a net loss, and it is called a partial return, not a win.
+* Session figures use the real total stake. Reset demo cancels everything and leaves OVERDRIVE off.
+
+The exact mathematics and simulation results are in [OVERDRIVE.md](OVERDRIVE.md).
+
 ## Fairness
 
 * Every outcome comes from a cryptographic random number generator (`crypto.getRandomValues`) and fixed reel strips
   and weights. The result is decided before the animation begins.
 * Odds do not depend on balance, stake, previous results or time.
 * Theoretical return to player is about 96%, the same at every stake. See [SIMULATION.md](SIMULATION.md).
+* With OVERDRIVE on, the combined return on the total stake is also about 96%. See [OVERDRIVE.md](OVERDRIVE.md).
 * Developer test rounds are labelled and excluded from all statistics.
 
 ## Reset

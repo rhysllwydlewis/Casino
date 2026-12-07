@@ -7,6 +7,8 @@ import { game } from '../game/controller';
 import { closeOverlay } from '../game/overlays';
 import { gbp, useGame, type OverlayState } from '../game/store';
 import { fx } from '../render/fx';
+import { odUrl } from '../render/overdrive/art';
+import { PG_CORE_BONUS, PG_FULL_GRID, PG_MAX_PULSES, PG_MAX_WIN, PG_PULSES, PG_REACTORS, PG_SEGMENTS } from '../engine/overdrive/config';
 import { useCountUp, useDialogFocus } from './hooks';
 
 type O<K extends NonNullable<OverlayState>['kind']> = Extract<NonNullable<OverlayState>, { kind: K }>;
@@ -291,10 +293,90 @@ function MaxWin({ o }: { o: O<'maxwin'> }) {
   );
 }
 
+
+// ---------------------------------------------------------------------------------------------------
+// OVERDRIVE: POWER GRID. Every figure comes from the live stake or the decided result.
+// ---------------------------------------------------------------------------------------------------
+function GridIntro({ o }: { o: O<'gridIntro'> }) {
+  useAuto(9000, closeOverlay);
+  return (
+    <Shell className="ov-grid" label="Overdrive Power Grid" onClick={closeOverlay}>
+      <div className="grid-card">
+        <img className="grid-title" src={odUrl('grid-title')} alt="OVERDRIVE: POWER GRID" draggable={false} />
+        <p>
+          All five reels carried an overlay. {PG_REACTORS} reactors, {PG_PULSES} pulses. Press CHARGE GRID to send a pulse. A pulse can add charge, a cash prize or a multiplier to each reactor that is not yet full.
+          Any charge gained gives you your {PG_PULSES} pulses back, up to a limit of {PG_MAX_PULSES} pulses in all.
+        </p>
+        <ul className="facts">
+          <li><span>Prizes are measured in your OVERDRIVE stake</span><b>{gbp(o.stake)}</b></li>
+          <li><span>Full reactor core bonus</span><b>{gbp(o.stake * PG_CORE_BONUS)}</b></li>
+          <li><span>Charge segments to fill each reactor (multipliers count only when full)</span><b>{PG_SEGMENTS}</b></li>
+          <li><span>All five reactors full</span><b>{gbp(o.stake * PG_FULL_GRID)}</b></li>
+          <li><span>Feature maximum</span><b>{gbp(o.stake * PG_MAX_WIN)}</b></li>
+        </ul>
+        <Continue label="BEGIN" onClick={closeOverlay} />
+      </div>
+    </Shell>
+  );
+}
+
+function GridSummary({ o }: { o: O<'gridSummary'> }) {
+  const r = o.result;
+  const c = useCountUp(r.total, 2400);
+  const beat = r.total > o.totalStake;
+  const verdict =
+    r.total === 0
+      ? 'Nothing was charged this time.'
+      : beat
+        ? `That is ${gbp(r.total - o.totalStake)} more than the whole spin cost.`
+        : `That is ${gbp(o.totalStake - r.total)} less than the whole spin cost (${gbp(o.totalStake)}). It is money back, not a net win.`;
+  return (
+    <Shell className="ov-grid" label="Power Grid complete">
+      <div className="grid-card summary">
+        <img className="grid-head" src={odUrl('summary-header')} alt="" draggable={false} />
+        <div className="eyebrow">FEATURE RESULT{o.preview ? ' (PREVIEW)' : ''}</div>
+        <div className="grid-total" aria-label={`Power Grid returned ${gbp(r.total)}`}>{gbp(c.value)}</div>
+        <p className="grid-verdict">{verdict}</p>
+        <table className="grid-table">
+          <caption className="sr-only">Prize for each reactor</caption>
+          <thead>
+            <tr><th scope="col">Reactor</th><th scope="col">Charge</th><th scope="col">Cash</th><th scope="col">Multiplier</th><th scope="col">Core</th><th scope="col">Prize</th></tr>
+          </thead>
+          <tbody>
+            {r.reactors.map((x) => (
+              <tr key={x.index} className={x.full ? 'full' : ''}>
+                <th scope="row">{x.index + 1}</th>
+                <td>{x.full ? 'FULL' : `${x.charge}/${PG_SEGMENTS}`}</td>
+                <td>{gbp(x.cashUnits * r.stake)}</td>
+                <td>{x.full ? `×${x.applied}` : x.multSteps ? `×${1 + x.multSteps} (not full)` : '×1'}</td>
+                <td>{x.full ? gbp(x.coreBonusUnits * r.stake) : '-'}</td>
+                <td><b>{gbp(x.paid)}</b></td>
+              </tr>
+            ))}
+            {r.fullGrid && (
+              <tr className="full award"><th scope="row" colSpan={5}>Full grid award</th><td><b>{gbp(r.fullGridPaid)}</b></td></tr>
+            )}
+          </tbody>
+        </table>
+        <ul className="facts">
+          <li><span>Pulses used</span><b>{r.pulses.length}</b></li>
+          <li><span>Total stake for this spin</span><b>{gbp(o.totalStake)}</b></li>
+          <li><span>Power Grid return (gross)</span><b>{gbp(r.total)}</b></li>
+        </ul>
+        {r.capped && <p className="hint">The feature reached its maximum of {gbp(r.stake * PG_MAX_WIN)}.</p>}
+        {o.preview && <p className="hint">Preview only: no stake was taken and nothing was paid.</p>}
+        <Continue label={c.done ? 'COLLECT' : 'SKIP'} onClick={() => (c.done ? closeOverlay() : c.skip())} />
+      </div>
+    </Shell>
+  );
+}
+
 export function Overlays() {
   const o = useGame((s) => s.overlay);
   if (!o) return null;
   switch (o.kind) {
+    case 'gridIntro': return <GridIntro o={o} />;
+    case 'gridSummary': return <GridSummary o={o} />;
     case 'fsIntro': return <FsIntro o={o} />;
     case 'fsSummary': return <FsSummary o={o} />;
     case 'tourIntro': return <TourIntro o={o} />;

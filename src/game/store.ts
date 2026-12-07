@@ -4,9 +4,10 @@ import { useSyncExternalStore } from 'react';
 import { DEFAULT_STAKE_INDEX, START_BALANCE, STAKES } from '../engine/config';
 import type { FsSpin } from '../engine/freeSpins';
 import type { ChanceResult, ChestResult } from '../engine/cardFeatures';
+import type { PgResult } from '../engine/overdrive/powerGrid';
 
 export type Phase = 'loading' | 'title' | 'idle' | 'spinning' | 'presenting' | 'feature' | 'resetting';
-export type Theme = 'base' | 'free' | 'bonus';
+export type Theme = 'base' | 'free' | 'bonus' | 'grid';
 export type MsgKind = 'info' | 'win' | 'net-win' | 'returned' | 'partial' | 'none' | 'error' | 'feature';
 export type Modal = null | 'paytable' | 'rules' | 'settings' | 'dev' | 'stakes' | 'reminder';
 
@@ -31,8 +32,49 @@ export interface TourHud {
   sub: string | null;
 }
 
+/** One reactor as the Power Grid screen shows it. Everything here is read from the decided result. */
+export interface ReactorHud {
+  charge: number;
+  cashUnits: number;
+  multSteps: number;
+  full: boolean;
+  /** Pence the reactor is worth right now (cash, with the multiplier and core bonus once full). */
+  worth: number;
+}
+
+export type GridStage = 'intro' | 'awaiting' | 'pulsing' | 'collecting' | 'result';
+
+export interface GridHud {
+  stage: GridStage;
+  /** Pulses still available, and the number of the pulse about to be (or being) played. */
+  pulsesLeft: number;
+  pulseNo: number;
+  maxPulses: number;
+  reactors: ReactorHud[];
+  /** What the feature is worth right now, in pence. */
+  total: number;
+  fullGridAward: number;
+  canCharge: boolean;
+  banner: string | null;
+  /** Visual-only preview from the developer panel: no stake, no payout. */
+  preview: boolean;
+  stake: number;
+}
+
+/** The OVERDRIVE mode, as the screen and the controls see it. */
+export interface OdHud {
+  /** Overlays revealed so far on the current spin (one entry per reel, in reel order). */
+  charged: boolean[];
+  /** True once all five reels have stopped and the count is final. */
+  final: boolean;
+  /** Surge paid on this spin, in pence (0 until it is presented). */
+  surge: number;
+}
+
 export type OverlayState =
   | null
+  | { kind: 'gridIntro'; stake: number }
+  | { kind: 'gridSummary'; result: PgResult; totalStake: number; odStake: number; preview: boolean }
   | { kind: 'fsIntro'; spins: number; trigger: number; source: 'reels' | 'chance' }
   | { kind: 'fsSummary'; total: number; spins: number; hotels: number; multiplier: number; stake: number; retriggers: number }
   | { kind: 'tourIntro'; rolls: number; source: 'reels' | 'chance' }
@@ -76,6 +118,14 @@ export interface GameState {
   auto: boolean;
   autoCount: number;
   autoCfg: AutoConfig;
+  /** OVERDRIVE is switched on. Off on every fresh page load. */
+  od: boolean;
+  odHud: OdHud;
+  grid: GridHud | null;
+  /** The Power Grid screen is showing. */
+  gridActive: boolean;
+  /** Screen-reader announcement for OVERDRIVE events (mode changes, overlays, results). */
+  odAnnounce: string;
   /** Session reminder: how often it appears in minutes (0 = off), when the session began, and when it last showed. */
   reminderMins: number;
   sessionStart: number;
@@ -113,6 +163,11 @@ export const initialState = (): GameState => ({
   auto: false,
   autoCount: 0,
   autoCfg: { ...DEFAULT_AUTO },
+  od: false,
+  odHud: { charged: [false, false, false, false, false], final: false, surge: 0 },
+  grid: null,
+  gridActive: false,
+  odAnnounce: '',
   reminderMins: DEFAULT_REMINDER_MINS,
   sessionStart: Date.now(),
   lastReminder: Date.now(),

@@ -31,9 +31,17 @@ src/engine      Pure game logic. No DOM, no rendering. Runs in the browser, in t
   scenarios.ts    Developer test scenarios
   wallet.ts       Fictional-credit wallet with one-shot begin/credit/settle
   rng.ts          CryptoRng (browser) and SeededRng (tests, simulation)
+  overdrive/      The OVERDRIVE layer, kept apart from the base game
+    config.ts       Every OVERDRIVE number (extra stake, overlay chance, surge, Power Grid tables, caps)
+    overlays.ts     Per-reel overlay draw
+    powerGrid.ts    Power Grid: plays a whole round up front, with an optional script for tests
+    round.ts        playOverdriveRound(): base round + overlays + surge + Power Grid
+    stake.ts        Base / extra / total stake in integer pence
+    analysis.ts     Exact expectation of Power Grid (dynamic programming) and the combined RTP
+    scenarios.ts    Developer scenarios (0-5 overlays, Power Grid cases, combined features)
 src/sim         Simulator, statistics and report writer
 src/render      Pixi reels, Three board, SVG artwork, particles, performance monitor
-src/audio       Procedural sound and music
+src/audio       Procedural sound and music (overdrive.ts: OVERDRIVE sounds; selfCheck.ts: offline level checks)
 src/game        State store, overlay manager and the controller that sequences presentations
 src/ui          React components
 src/dev         Developer panel
@@ -55,6 +63,30 @@ tests           Vitest suites
 Cancelling (Reset demo, or navigating away) increments an epoch counter. Every await in the presentation re-checks it
 and throws a `Cancelled` error, so a reset in the middle of free spins or the board bonus unwinds cleanly: timers,
 overlays, GSAP timelines and the 3D scene are all torn down and the wallet is restored.
+
+## OVERDRIVE
+
+* **Stake.** `stakeBreakdown(base, on)` returns base, extra and total in integer pence. The wallet `begin(total, counted,
+  odPart)` takes the total once. OVERDRIVE winnings are credited from a separate budget, so base and OVERDRIVE return
+  are tracked apart (`sessionOdStaked` / `sessionOdReturned`) while the player sees one balance.
+* **Decided first.** `playOverdriveRound` draws the base round, then the five overlays, then the surge and, for five
+  overlays, a whole Power Grid round (every pulse, every reactor), before any animation starts. The controller only
+  presents what was decided. Skipping, quick mode or a reset cannot change an amount.
+* **Order of features** on one spin: reel stops (overlays appear as each reel stops) → base wins → the existing features
+  (Chance, Chest, Grand Tour, Free Spins) → OVERDRIVE surge → Power Grid last. Power Grid never starts while another
+  feature is running.
+* **Switch rules.** `canSwitchOverdrive()` is true only when the phase is idle and no bonus, overlay, auto round or grid
+  is active. The state is never persisted and never set from the URL, so every load starts with OVERDRIVE off.
+* **Reset.** Reset demo bumps the epoch, clears the GSAP global timeline, aborts the Power Grid scene (its pending
+  promises resolve), cancels scheduled sounds and the OVERDRIVE reel loop, restores the wallet and switches OVERDRIVE off.
+* **Rendering.** Reel overlays are Pixi children of each reel container, so they use the same geometry as the symbols
+  (`render/geometry.ts`). The Power Grid scene is its own Pixi application inside `#grid-layer` and lays out five
+  reactors in a row, or 3 + 2 in portrait. With reduced motion there are no bursts, travelling sparks or ambient drift.
+* **Art.** `scripts/overdrive/*.ts` generates the SVG library in `src/assets/overdrive` (`npm run art:overdrive`). Files are
+  loaded lazily with `import.meta.glob`, as `<img>` in the interface or as textures in Pixi.
+* **Audio.** All synthesis (see Audio below). `selfCheck.ts` renders each sound offline and measures peak level and clipping.
+* **Simulation.** `npm run sim:od` and `npm run report:od`; exact and simulated figures are in
+  [OVERDRIVE.md](OVERDRIVE.md). Forced developer rounds are never used in simulations.
 
 ## Reel animation
 
@@ -128,7 +160,15 @@ the draw, so each jackpot's presentation can be checked without waiting for chan
 rising pitch), reel stops, coins, bells, dice, card flips, chest hinges, fanfares and jackpot arpeggios. Music is a
 generative scheduler with three tracks (a slow lounge groove at 84 bpm for the base game, 112 bpm for free spins, 128 bpm for the board).
 The `AudioContext` is created and resumed on the first pointer gesture (autoplay policy). Master volume, music, sfx
-and mute are in the sound window and last for the session only.
+and mute are in the sound window and last for the session only. The sound window also has separate music and effects
+volumes. The master bus ends in a compressor and a limiter.
+
+OVERDRIVE adds (all synthesised, no audio files): switch-on and switch-off sounds, an ambient OVERDRIVE soundtrack that
+crossfades with the base soundtrack, a reel sound for OVERDRIVE spins, one sound per reel overlay, Power Grid entry, a
+Power Grid soundtrack, charge, segment, cash, multiplier, full-reactor and full-grid sounds, and a conclusion sound that
+depends on whether the result was a net gain, a partial return or nothing (a net loss gets no celebration).
+`AudioManager` tracks the current soundtrack, releases a faded track, drops duplicate sounds inside a minimum gap, cancels
+scheduled sounds on reset, and suspends audio while the tab is hidden.
 
 ## Deployment
 
@@ -141,3 +181,13 @@ sub-path. No server, database or environment variable is needed.
 double-charge and double-credit protection, balance reset during a round, every free-spin / tour / chest / chance
 feature, all four forced jackpots, the maximum-win cap and component accounting, classification of results, and
 statistical checks (simulated line RTP against the exact value, total RTP window, hit-frequency window).
+
+OVERDRIVE tests (`tests/overdrive.test.ts`, `tests/audioManager.test.ts`) cover: stake arithmetic and the single deduction,
+base prizes from the base stake and OVERDRIVE prizes from the extra stake, the overlay distribution against 0.35^k,
+the five-overlay trigger, surge pays, Power Grid scripted scenarios (dead pulses, segments, cash, multipliers, locked
+reactors, full reactors, full grid, the pulse limit and the win cap), the exact Power Grid expectation against a
+simulation, the combined RTP window, integer pence everywhere, no change to the base strips or paytable, wallet
+statistics, and the audio manager (soundtrack changes, crossfades, cancellation, duplicate protection, volumes, hidden
+tab). `e2e/overdrive.spec.ts` drives the real build in a browser: switch by mouse, keyboard and shortcut, locking during
+play, insufficient funds, a normal spin, forced overlays, Power Grid with the keyboard, full grid, preview, reset in the
+middle of a feature, free spins with Power Grid, reduced motion, phone portrait and landscape, and axe scans.

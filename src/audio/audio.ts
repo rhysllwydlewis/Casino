@@ -2,7 +2,9 @@
  * Procedural audio. Everything is synthesised with the Web Audio API, so there are no sound files to license.
  * The context is only created after the first user gesture (browser autoplay rules).
  */
-export type TrackId = 'lounge' | 'free' | 'board' | 'none';
+import { OverdriveAudio, overdriveBarLength, scheduleOverdriveBar } from './overdrive';
+
+export type TrackId = 'lounge' | 'free' | 'board' | 'overdrive' | 'grid' | 'none';
 
 const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -13,21 +15,35 @@ interface Settings {
   music: boolean;
   sfx: boolean;
   muted: boolean;
+  /** Separate music and effects levels, 0 to 1. The on/off switches above are kept as they were. */
+  musicVolume: number;
+  sfxVolume: number;
 }
 
 export class AudioManager {
-  private ctx: AudioContext | null = null;
+  private ctx: BaseAudioContext | null = null;
   private master!: GainNode;
   private musicGain!: GainNode;
   private sfxGain!: GainNode;
+  /** Every sound effect is routed through this bus so that scheduled effects can be silenced as a group. */
+  private eventBus!: GainNode;
   private noise!: AudioBuffer;
   private comp!: DynamicsCompressorNode;
-  settings: Settings = { master: 0.7, music: true, sfx: true, muted: false };
+  private limiter!: DynamicsCompressorNode;
+  /** True for a throw-away instance that renders into an OfflineAudioContext (used for audio checks). */
+  private offline = false;
+  private timeouts = new Set<number>();
+  private lastPlayed = new Map<string, number>();
+  private visibilityBound = false;
+  /** OVERDRIVE and Power Grid sounds and music. */
+  readonly od = new OverdriveAudio(this);
+  settings: Settings = { master: 0.7, music: true, sfx: true, muted: false, musicVolume: 1, sfxVolume: 1 };
   private track: TrackId = 'none';
   private timer: number | null = null;
   private nextBar = 0;
   private bar = 0;
   private trackGain: GainNode | null = null;
+  private fading = new Set<GainNode>();
   private loopNodes: { stop: () => void } | null = null;
   readonly listeners = new Set<() => void>();
 
@@ -40,30 +56,110 @@ export class AudioManager {
     if (!this.ctx) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AC) return;
-      this.ctx = new AC({ latencyHint: 'interactive' });
-      const c = this.ctx;
-      this.comp = c.createDynamicsCompressor();
-      this.comp.threshold.value = -14;
-      this.comp.ratio.value = 5;
-      this.master = c.createGain();
-      this.musicGain = c.createGain();
-      this.sfxGain = c.createGain();
-      this.musicGain.connect(this.master);
-      this.sfxGain.connect(this.master);
-      this.master.connect(this.comp);
-      this.comp.connect(c.destination);
-      const len = c.sampleRate * 2;
-      this.noise = c.createBuffer(1, len, c.sampleRate);
-      const d = this.noise.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-      this.applySettings();
-      document.addEventListener('visibilitychange', () => {
-        if (!this.ctx) return;
-        if (document.hidden) void this.ctx.suspend();
-        else void this.ctx.resume();
-      });
+      this.build(new AC({ latencyHint: 'interactive' }));
+      if (!this.visibilityBound) {
+        this.visibilityBound = true;
+        // The context is suspended while the tab is hidden, and any effects still waiting to be heard are dropped.
+        document.addEventListener('visibilitychange', () => {
+          if (!this.ctx || this.offline) return;
+          const c = this.ctx as AudioContext;
+          if (document.hidden) {
+            this.cancelScheduled();
+            void c.suspend();
+          } else void c.resume();
+        });
+      }
     }
-    if (this.ctx.state !== 'running') await this.ctx.resume();
+    if (!this.offline && this.ctx!.state !== 'running') await (this.ctx as AudioContext).resume();
+  }
+
+  /** Builds the node graph: effects bus and music bus into master, then a compressor and a hard limiter. */
+  private build(c: BaseAudioContext) {
+    this.ctx = c;
+    this.comp = c.createDynamicsCompressor();
+    this.comp.threshold.value = -14;
+    this.comp.ratio.value = 5;
+    this.limiter = c.createDynamicsCompressor();
+    this.limiter.threshold.value = -3;
+    this.limiter.knee.value = 0;
+    this.limiter.ratio.value = 20;
+    this.limiter.attack.value = 0.002;
+    this.limiter.release.value = 0.12;
+    this.master = c.createGain();
+    this.musicGain = c.createGain();
+    this.sfxGain = c.createGain();
+    this.eventBus = c.createGain();
+    this.eventBus.connect(this.sfxGain);
+    this.musicGain.connect(this.master);
+    this.sfxGain.connect(this.master);
+    this.master.connect(this.comp);
+    this.comp.connect(this.limiter);
+    this.limiter.connect(c.destination);
+    const len = c.sampleRate * 2;
+    this.noise = c.createBuffer(1, len, c.sampleRate);
+    const d = this.noise.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.applySettings();
+  }
+
+  /** A throw-away manager that renders into an OfflineAudioContext. Used to measure levels without a speaker. */
+  static offlineInstance(seconds: number, sampleRate = 44100): { mgr: AudioManager; ctx: OfflineAudioContext } {
+    const ctx = new OfflineAudioContext(2, Math.ceil(seconds * sampleRate), sampleRate);
+    const mgr = new AudioManager();
+    mgr.offline = true;
+    mgr.build(ctx);
+    return { mgr, ctx };
+  }
+
+  /** Renders a soundtrack's first `bars` bars offline. Returns the samples of the left channel. */
+  async renderTrack(track: TrackId, bars: number): Promise<Float32Array> {
+    const spb = this.barLength(track);
+    const { mgr, ctx } = AudioManager.offlineInstance(bars * spb + 2);
+    const g = ctx.createGain();
+    g.connect(mgr.musicGain);
+    for (let b = 0; b < bars; b++) mgr.scheduleBar(track, b, 0.05 + b * spb, g);
+    return (await ctx.startRendering()).getChannelData(0);
+  }
+
+  /** Renders one sound effect offline. `play` receives a manager that is ready to make sound at time 0. */
+  static async renderEffect(seconds: number, play: (m: AudioManager) => void): Promise<Float32Array> {
+    const { mgr, ctx } = AudioManager.offlineInstance(seconds);
+    play(mgr);
+    return (await ctx.startRendering()).getChannelData(0);
+  }
+
+  /** Silences every sound effect that has been scheduled but not yet heard, and drops pending timers. */
+  cancelScheduled() {
+    this.timeouts.forEach((t) => window.clearTimeout(t));
+    this.timeouts.clear();
+    this.od.cancel();
+    if (!this.ctx) return;
+    const old = this.eventBus;
+    const t = this.ctx.currentTime;
+    old.gain.cancelScheduledValues(t);
+    old.gain.setTargetAtTime(0, t, 0.02);
+    window.setTimeout(() => old.disconnect(), 200);
+    this.eventBus = this.ctx.createGain();
+    this.eventBus.connect(this.sfxGain);
+  }
+
+  /** A timeout that is dropped by cancelScheduled(), so a reset cannot leave sounds queued. */
+  after(ms: number, fn: () => void) {
+    const id = window.setTimeout(() => {
+      this.timeouts.delete(id);
+      fn();
+    }, ms);
+    this.timeouts.add(id);
+    return id;
+  }
+
+  /** Returns false when `key` already played less than `gapMs` ago, so rapid repeats cannot pile up. */
+  guard(key: string, gapMs: number): boolean {
+    const now = performance.now();
+    const last = this.lastPlayed.get(key);
+    if (last !== undefined && now - last < gapMs) return false;
+    this.lastPlayed.set(key, now);
+    return true;
   }
 
   private applySettings() {
@@ -71,12 +167,20 @@ export class AudioManager {
     const t = this.ctx.currentTime;
     const m = this.settings.muted ? 0 : this.settings.master;
     this.master.gain.setTargetAtTime(m, t, 0.03);
-    this.musicGain.gain.setTargetAtTime(this.settings.music ? 0.55 : 0, t, 0.08);
-    this.sfxGain.gain.setTargetAtTime(this.settings.sfx ? 1 : 0, t, 0.03);
+    this.musicGain.gain.setTargetAtTime(this.settings.music ? 0.55 * this.settings.musicVolume : 0, t, 0.08);
+    this.sfxGain.gain.setTargetAtTime(this.settings.sfx ? this.settings.sfxVolume : 0, t, 0.03);
     this.listeners.forEach((l) => l());
   }
   setMaster(v: number) {
     this.settings.master = v;
+    this.applySettings();
+  }
+  setMusicVolume(v: number) {
+    this.settings.musicVolume = Math.max(0, Math.min(1, v));
+    this.applySettings();
+  }
+  setSfxVolume(v: number) {
+    this.settings.sfxVolume = Math.max(0, Math.min(1, v));
     this.applySettings();
   }
   setMusic(on: boolean) {
@@ -95,14 +199,14 @@ export class AudioManager {
   // ------------------------------------------------------------------------------------------------------
   // Building blocks
   // ------------------------------------------------------------------------------------------------------
-  private env(g: GainNode, t: number, a: number, peak: number, d: number, sustain = 0.0001) {
+  env(g: GainNode, t: number, a: number, peak: number, d: number, sustain = 0.0001) {
     g.gain.cancelScheduledValues(t);
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(peak, t + a);
     g.gain.exponentialRampToValueAtTime(Math.max(sustain, 0.0001), t + a + d);
   }
 
-  private tone(freq: number, t: number, dur: number, o: { type?: OscillatorType; gain?: number; a?: number; dest?: AudioNode; glide?: number; detune?: number; lp?: number } = {}) {
+  tone(freq: number, t: number, dur: number, o: { type?: OscillatorType; gain?: number; a?: number; dest?: AudioNode; glide?: number; detune?: number; lp?: number; pan?: number } = {}) {
     const c = this.ctx!;
     const osc = c.createOscillator();
     const g = c.createGain();
@@ -120,12 +224,21 @@ export class AudioManager {
       node = f;
     }
     node.connect(g);
-    g.connect(o.dest ?? this.sfxGain);
+    g.connect(this.panned(o.dest ?? this.eventBus, o.pan));
     osc.start(t);
     osc.stop(t + dur + 0.05);
   }
 
-  private noiseBurst(t: number, dur: number, o: { gain?: number; type?: BiquadFilterType; freq?: number; q?: number; sweepTo?: number; dest?: AudioNode; a?: number } = {}) {
+  /** Optionally places a sound in the stereo field. Returns the node to connect to. */
+  private panned(dest: AudioNode, pan?: number): AudioNode {
+    if (!pan || !this.ctx || !('createStereoPanner' in this.ctx)) return dest;
+    const p = this.ctx.createStereoPanner();
+    p.pan.value = Math.max(-1, Math.min(1, pan));
+    p.connect(dest);
+    return p;
+  }
+
+  noiseBurst(t: number, dur: number, o: { gain?: number; type?: BiquadFilterType; freq?: number; q?: number; sweepTo?: number; dest?: AudioNode; a?: number; pan?: number } = {}) {
     const c = this.ctx!;
     const src = c.createBufferSource();
     src.buffer = this.noise;
@@ -139,16 +252,16 @@ export class AudioManager {
     this.env(g, t, o.a ?? 0.003, o.gain ?? 0.2, dur);
     src.connect(f);
     f.connect(g);
-    g.connect(o.dest ?? this.sfxGain);
+    g.connect(this.panned(o.dest ?? this.eventBus, o.pan));
     src.start(t, Math.random());
     src.stop(t + dur + 0.05);
   }
 
-  private bell(freq: number, t: number, gain = 0.12, dest?: AudioNode, dur = 1.1) {
+  bell(freq: number, t: number, gain = 0.12, dest?: AudioNode, dur = 1.1) {
     [1, 2.76, 5.4].forEach((m, i) => this.tone(freq * m, t, dur / (1 + i * 0.9), { gain: gain / (1 + i * 1.6), dest }));
   }
 
-  private epiano(freq: number, t: number, dur: number, gain: number, dest: AudioNode) {
+  epiano(freq: number, t: number, dur: number, gain: number, dest: AudioNode) {
     const c = this.ctx!;
     const car = c.createOscillator();
     const mod = c.createOscillator();
@@ -174,11 +287,23 @@ export class AudioManager {
   // ------------------------------------------------------------------------------------------------------
   // Sound effects
   // ------------------------------------------------------------------------------------------------------
-  private now() {
+  now() {
     return this.ctx ? this.ctx.currentTime : 0;
   }
-  private ok() {
-    return !!this.ctx && this.ctx.state === 'running';
+  ok() {
+    return !!this.ctx && (this.offline || this.ctx.state === 'running');
+  }
+  get context(): BaseAudioContext | null {
+    return this.ctx;
+  }
+  get sfxBus(): AudioNode {
+    return this.eventBus;
+  }
+  get noiseBuffer(): AudioBuffer {
+    return this.noise;
+  }
+  get musicBus(): AudioNode {
+    return this.musicGain;
   }
 
   click() {
@@ -242,7 +367,7 @@ export class AudioManager {
     hg.connect(g);
     src.connect(f);
     f.connect(g);
-    g.connect(this.sfxGain);
+    g.connect(this.eventBus);
     src.start(t);
     lfo.start(t);
     hum.start(t);
@@ -320,7 +445,7 @@ export class AudioManager {
   }
   coins(n: number, span = 1) {
     if (!this.ok()) return;
-    for (let i = 0; i < n; i++) window.setTimeout(() => this.coin(), (i / n) * span * 1000 + rnd(0, 40));
+    for (let i = 0; i < n; i++) this.after((i / n) * span * 1000 + rnd(0, 40), () => this.coin());
   }
 
   diceRoll(dur = 1.3) {
@@ -406,14 +531,21 @@ export class AudioManager {
   playMusic(track: TrackId, fade = 1.2) {
     if (!this.ctx || track === this.track) return;
     const c = this.ctx;
+    // Only one soundtrack is ever scheduled: the interval below belongs to the newest track and the old one is
+    // faded out and released, so two ambient tracks cannot play on after a quick succession of changes.
     const t = c.currentTime;
     if (this.trackGain) {
       const old = this.trackGain;
       old.gain.cancelScheduledValues(t);
       old.gain.setTargetAtTime(0.0001, t, fade / 3);
-      window.setTimeout(() => old.disconnect(), fade * 1500);
+      this.fading.add(old);
+      window.setTimeout(() => {
+        old.disconnect();
+        this.fading.delete(old);
+      }, fade * 1500 + 200);
     }
     this.track = track;
+    this.trackGain = null;
     if (this.timer) window.clearInterval(this.timer);
     this.timer = null;
     if (track === 'none') return;
@@ -435,19 +567,29 @@ export class AudioManager {
     this.timer = window.setInterval(run, 250);
   }
 
-  private barLength(track: TrackId) {
+  get currentTrack(): TrackId {
+    return this.track;
+  }
+  /** Number of soundtracks currently audible (the current one, plus any still fading out). */
+  get activeTrackCount(): number {
+    return (this.trackGain ? 1 : 0) + this.fading.size;
+  }
+
+  barLength(track: TrackId) {
+    if (track === 'overdrive' || track === 'grid') return overdriveBarLength(track);
     const bpm = track === 'lounge' ? 84 : track === 'free' ? 112 : 128;
     return (60 / bpm) * 4;
   }
 
-  private hat(t: number, v: number, dest: AudioNode) {
+  hat(t: number, v: number, dest: AudioNode) {
     this.noiseBurst(t, 0.04, { freq: 7500, type: 'highpass', gain: v, dest, q: 0.5 });
   }
-  private kick(t: number, v: number, dest: AudioNode) {
+  kick(t: number, v: number, dest: AudioNode) {
     this.tone(120, t, 0.18, { gain: v, glide: 42, dest });
   }
 
-  private scheduleBar(track: TrackId, bar: number, t: number, dest: AudioNode) {
+  scheduleBar(track: TrackId, bar: number, t: number, dest: AudioNode) {
+    if (track === 'overdrive' || track === 'grid') return scheduleOverdriveBar(this, track, bar, t, dest);
     const bpm = track === 'lounge' ? 84 : track === 'free' ? 112 : 128;
     const spb = 60 / bpm;
     if (track === 'lounge') {
@@ -524,8 +666,10 @@ export class AudioManager {
     }
   }
 
+  /** Stops the whirr, the effects that are still waiting to play, and the soundtrack. */
   stopAll() {
     this.loopNodes?.stop();
+    this.cancelScheduled();
     this.playMusic('none', 0.3);
   }
 }

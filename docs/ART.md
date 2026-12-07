@@ -49,3 +49,18 @@ An SVG drawn as an image cannot fetch other files, so each photograph has to be 
 
 ## Empire Edition cosmetic refresh
 The approved ChatGPT demo artwork is reused as WebP crops in `src/assets/empire/`. Reviewed SVG derivatives embed the original raster crop and a hand-refined silhouette mask, retaining transparency outside the piece. The Park Lane deed's colour band is corrected to dark blue to match the property group. Original unmodified WebP crops are retained as source reference; several are modest resolution and the masks cannot recover detail that was not in the source. Four unmatched symbols (key, money sack, tycoon and jackpot) still use the original art. The loader fetches replacement SVGs, loads only four required legacy pieces initially, and falls back to the original symbol if a replacement is unavailable or empty. The new board introduction image uses a central detail without the misleading fixed GO award; the live 3D board is unchanged. No fixed jackpot amounts or credits from reference screenshots are used. No engine, RNG, payout or feature logic was changed.
+
+## OVERDRIVE graphics library
+
+The OVERDRIVE art is **procedural**: original SVG drawn by TypeScript in `scripts/overdrive/` (`common.ts` for shared
+gradients and glows, `ui.ts` for the switch, strip, status lamps, overlays and frames, `grid.ts` for the reactors, coils,
+segments, cash and multiplier tokens and result panels). It is not photographic and was not made with an image generator.
+No reference images were available, so nothing is traced from or based on any existing artwork.
+
+| Command | Result |
+|---------|--------|
+| `npm run art:overdrive` | Rewrites every file in `src/assets/overdrive/` (38 SVG files, about 316 kB in total) |
+
+The files have transparent backgrounds. They are loaded lazily with `import.meta.glob`: `odUrl(name)` returns a URL for
+`<img>` use in the interface and `odTexture(name, w, h)` rasterises one for Pixi. Paths are relative, so the files work from a
+domain root or a sub-path.

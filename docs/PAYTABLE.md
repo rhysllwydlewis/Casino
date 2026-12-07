@@ -137,6 +137,40 @@ multiples, not progressive pools: nothing accumulates between spins.
 | Advance to GO: a five-roll Grand Tour | 3 |
 | Grand Opera night: six free spins | 2 |
 
+## OVERDRIVE (optional extra stake)
+
+OVERDRIVE is off on every load. When it is on, each paid spin costs the base stake plus an extra stake of 100% of it.
+The base reels, base pays and base features are not changed. Prizes below are multiples of the OVERDRIVE (extra) stake.
+
+| Overlays on one spin | What happens |
+| --- | --- |
+| 0, 1 or 2 | Nothing extra |
+| 3 | Surge: 0.5× the OVERDRIVE stake |
+| 4 | Surge: 4× the OVERDRIVE stake |
+| 5 | OVERDRIVE: POWER GRID |
+
+Each reel has an independent 35% chance of an overlay.
+
+### Power Grid
+
+5 reactors of 5 segments each. You start with 3 pulses; a pulse that charges anything restores 3. At most 12 pulses.
+
+| Pulse outcome (per open reactor) | Weight (of 1000) | Segments |
+| --- | --- | --- |
+| none | 640 | 0 |
+| one | 150 | 1 |
+| two | 30 | 2 |
+| cash | 110 | 1 |
+| mult | 70 | 1 |
+
+* Cash awards: 1× (weight 30), 2× (weight 25), 3× (weight 18), 5× (weight 12), 10× (weight 8), 20× (weight 4), 50× (weight 2), 100× (weight 1).
+* Multiplier steps: +1 (weight 55), +2 (weight 30), +3 (weight 15).
+* A full reactor pays its cash × (1 + multiplier steps) plus a core bonus of 12×. A reactor that is not full pays its cash only.
+* All 5 reactors full adds 1150×. Power Grid pays at most 5000× the OVERDRIVE stake.
+* Free spins and Power Grid rounds take no extra stake.
+
+Exact and simulated return figures are in [OVERDRIVE.md](OVERDRIVE.md).
+
 ## Limits
 
 * Stakes: £1, £2, £5, £10, £20, £25, £50, £100, £250, £500.

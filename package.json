@@ -14,7 +14,10 @@
     "report": "tsx src/sim/report.ts",
     "lint": "eslint .",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" \"e2e/**/*.ts\"",
-    "e2e": "playwright test --trace off"
+    "e2e": "playwright test --trace off",
+    "art:overdrive": "tsx scripts/overdrive/generate.ts",
+    "sim:od": "tsx src/sim/odCli.ts",
+    "report:od": "tsx src/sim/odReport.ts"
   },
   "dependencies": {
     "@fontsource/cinzel": "^5.2.0",
