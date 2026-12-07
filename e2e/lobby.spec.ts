@@ -27,7 +27,8 @@ test.describe('casino lobby', () => {
     const tile = page.locator('.tile').first();
     await tile.click({ force: true });
     await expect(page.locator('.lobby')).toBeVisible();
-    await expect(page.locator('.enter')).toHaveCount(0);
+    // The title button may already exist behind the lobby once loading ends; the game must stay unreachable.
+    await expect(page.locator('.app')).toHaveAttribute('inert', '');
     await expect(tile).toHaveAttribute('aria-label', /coming soon/i);
   });
 
