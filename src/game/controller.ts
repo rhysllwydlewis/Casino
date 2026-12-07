@@ -180,12 +180,16 @@ export class GameController {
   }
 
   private autoStartBalance = 0;
+  /** Balance just before the most recent paid round took its stake. */
+  private roundStartBalance = 0;
 
   /** Hold the spin button to start autoplay. The rules for stopping are in autoplay.ts and the settings. */
   async startAuto() {
     await audio.unlock();
     if (store.state.auto || store.state.phase === 'loading' || store.state.phase === 'title') return;
-    this.autoStartBalance = this.wallet.balance;
+    // Holding Space spins first and starts autoplay 0.6 s later, so a round may already have taken its stake.
+    // Count that round, since autoNext() does, by measuring from before its stake was taken.
+    this.autoStartBalance = store.state.phase === 'idle' ? this.wallet.balance : this.roundStartBalance;
     store.set({ auto: true, autoCount: 0 });
     this.msg('AUTOPLAY ON', 'info', 'Press the button to stop');
     if (store.state.phase === 'idle') void this.spin();
@@ -240,8 +244,10 @@ export class GameController {
     this.queued = null;
     const scenario = scenarioId ? getScenario(scenarioId) : undefined;
     this.counted = !scenario;
+    const balanceBefore = this.wallet.balance;
     const id = this.wallet.begin(stake, this.counted);
     if (id === null) return;
+    this.roundStartBalance = balanceBefore;
     this.roundId = id;
     const ep = this.epoch;
     this.skipFlag = false;

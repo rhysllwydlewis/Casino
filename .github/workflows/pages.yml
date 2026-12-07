@@ -1,7 +1,9 @@
 name: Deploy to GitHub Pages
 
-# Publishes the built demo whenever main changes. Enable it once under
-# Settings > Pages > Source: GitHub Actions.
+# Publishes the built demo whenever main changes. It is off until the repository
+# owner turns it on: Settings > Pages > Source: GitHub Actions, then add a
+# repository variable ENABLE_PAGES with the value true (Settings > Secrets and
+# variables > Actions > Variables).
 on:
   push:
     branches: [main]
@@ -18,6 +20,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: ${{ vars.ENABLE_PAGES == 'true' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages

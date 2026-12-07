@@ -27,13 +27,14 @@ Status updated after the four pull requests were opened. Audited 7 December 2026
 | C3 | 3D board | The token is an untextured gold blob; houses and hotels do not appear on owned tiles; the card piles are plain. | High | PR 3 | Done |
 | D1 | Quality | No continuous integration, linting or formatting. | High | PR 4 | Done |
 | D2 | Quality | No browser tests. Autoplay, the controller and the overlays have no automated coverage. | High | PR 4 | Done |
-| D3 | Accessibility | One live region only; win and autoplay changes are not announced; no automated accessibility scan; focus handling in overlays is unchecked. | High | PR 4 | Partly: autoplay is announced, an axe scan covers the game screen, paytable and settings. Focus order inside the bonus overlays was not changed or tested. |
+| D3 | Accessibility | One live region only; win and autoplay changes are not announced; no automated accessibility scan; focus handling in overlays is unchecked. | High | PR 4 | Done in the improvement pass: autoplay is announced, dialogs and bonus overlays trap Tab and return focus (end-to-end tested), and an axe scan covers the game screen, paytable and settings. |
 | D4 | Docs | Screenshots and the README describe the earlier design; no CHANGELOG, LICENSE, NOTICE or contributing notes. | Medium | PR 4 | Done |
 | D5 | Delivery | No deploy workflow for a static host. | Low | PR 4 | Done |
 
 ## Still open
 
-- D3: focus trapping and return focus in the bonus overlays (free spins, chests, Chance, jackpots) need a manual keyboard and screen-reader pass.
+- A manual screen-reader pass of the bonus overlays (free spins, chests, Chance, jackpots). Focus order is now handled and tested, but nobody has listened to it with a screen reader.
+- GitHub Pages: set Settings > Pages > Source: GitHub Actions and the repository variable `ENABLE_PAGES` = `true` to publish the demo.
 - LICENSE: no licence has been chosen for the code. That is the repository owner's decision.
 
 ## Not verifiable here (needs a person on a real device)
@@ -43,3 +44,10 @@ Status updated after the four pull requests were opened. Audited 7 December 2026
 ## Order of work
 
 Four stacked pull requests, each branched from the previous one: PR 1 art pipeline and symbol polish, PR 2 theme and autoplay, PR 3 Grand Tour board, PR 4 quality, accessibility and docs. Merge them in that order.
+
+## Improvement pass (after the four pull requests merged)
+
+- Pages deploy failed on every push to `main` while Pages was off; it now skips until `ENABLE_PAGES` is set.
+- `npm audit` reported a critical advisory in a dev-only dependency (vitest's tinypool); upgraded vitest to 5.1.2 (0 vulnerabilities, all 57 tests pass).
+- Dialog and overlay focus: Tab is trapped and focus returns to the opener on close.
+- Phone portrait: the Grand Tour camera pulls back so the whole board fits across the width.

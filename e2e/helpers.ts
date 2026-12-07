@@ -18,5 +18,6 @@ export async function balanceText(page: Page): Promise<string> {
 
 /** Wait until the reels have stopped and the round has settled. */
 export async function waitIdle(page: Page): Promise<void> {
-  await expect(page.locator('button[aria-label^="Spin the reels"]')).toBeVisible({ timeout: 30_000 });
+  // The button keeps its label but is disabled while a bonus plays, so require it to be enabled.
+  await expect(page.locator('button[aria-label^="Spin the reels"]')).toBeEnabled({ timeout: 30_000 });
 }

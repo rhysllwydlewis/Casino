@@ -105,6 +105,6 @@ Nothing is taken from Hasbro's artwork, and this remains an unofficial, non-affi
   a Playwright end-to-end run that includes an axe accessibility scan. See [.github/workflows/ci.yml](.github/workflows/ci.yml).
 - [docs/AUDIT.md](docs/AUDIT.md) records the audit behind the current work and what could not be verified without a real
   device (sound by ear, real GPU frame rates, a physical phone).
-- Pushing to `main` can publish the demo to GitHub Pages ([pages.yml](.github/workflows/pages.yml)); switch it on under
-  Settings > Pages > Source: GitHub Actions.
+- Pushing to `main` can publish the demo to GitHub Pages ([pages.yml](.github/workflows/pages.yml)); it is off until you set
+  Settings > Pages > Source: GitHub Actions and add the repository variable `ENABLE_PAGES` = `true`.
 - See [CONTRIBUTING.md](CONTRIBUTING.md) and the [CHANGELOG](CHANGELOG.md).

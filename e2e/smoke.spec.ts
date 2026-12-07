@@ -42,7 +42,7 @@ test.describe('autoplay', () => {
     await expect(stop).toBeVisible({ timeout: 10_000 });
     await page.waitForTimeout(3_000);
     await stop.click();
-    await expect(page.locator('button[aria-label^="Spin the reels"]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('button[aria-label^="Spin the reels"]')).toBeEnabled({ timeout: 30_000 });
   });
 
   test('holding the spin button starts autoplay', async ({ page }) => {
@@ -55,7 +55,7 @@ test.describe('autoplay', () => {
     await page.mouse.up();
     await expect(page.locator('button[aria-label="Stop autoplay"]')).toBeVisible({ timeout: 10_000 });
     await page.locator('button[aria-label="Stop autoplay"]').click();
-    await expect(page.locator('button[aria-label^="Spin the reels"]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('button[aria-label^="Spin the reels"]')).toBeEnabled({ timeout: 30_000 });
   });
 
   test('autoplay settings are available', async ({ page }) => {
@@ -77,6 +77,28 @@ test.describe('information screens', () => {
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+  });
+});
+
+test.describe('dialog focus', () => {
+  test('Tab stays inside the paytable and focus returns to its button on close', async ({ page }) => {
+    await enterGame(page);
+    const opener = page.locator('button[aria-label="Paytable"]');
+    await opener.focus();
+    await opener.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Paytable' });
+    await expect(dialog).toBeVisible();
+    for (let i = 0; i < 14; i++) {
+      await page.keyboard.press('Tab');
+      expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+    }
+    for (let i = 0; i < 14; i++) {
+      await page.keyboard.press('Shift+Tab');
+      expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
   });
 });
 

@@ -449,7 +449,10 @@ export function App() {
         // Holding Space for a moment starts autoplay, like holding the button.
         if (e.key === ' ' && !wasAuto) {
           if (spaceHold) window.clearTimeout(spaceHold);
-          spaceHold = window.setTimeout(() => void game.startAuto(), 600);
+          spaceHold = window.setTimeout(() => {
+            spaceHold = 0;
+            if (document.hasFocus() && !document.hidden) void game.startAuto();
+          }, 600);
         }
       } else if (e.key === 'ArrowUp') game.stakeStep(1);
       else if (e.key === 'ArrowDown') game.stakeStep(-1);
@@ -463,11 +466,20 @@ export function App() {
         spaceHold = 0;
       }
     };
+    // A keyup is not delivered if the player leaves the window mid-press, so cancel the pending hold.
+    const cancelHold = () => {
+      if (spaceHold) window.clearTimeout(spaceHold);
+      spaceHold = 0;
+    };
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onUp);
+    window.addEventListener('blur', cancelHold);
+    document.addEventListener('visibilitychange', cancelHold);
     return () => {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onUp);
+      window.removeEventListener('blur', cancelHold);
+      document.removeEventListener('visibilitychange', cancelHold);
     };
   }, []);
 

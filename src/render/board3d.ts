@@ -464,6 +464,8 @@ export class BoardScene {
   private dust!: Group;
   private time = 0;
   private glow = glowTex();
+  /** Pulls the camera back on narrow screens so the whole board fits across the width. */
+  private fit = 1;
 
   async preload(): Promise<void> {
     const layer = document.getElementById('board-layer');
@@ -503,6 +505,7 @@ export class BoardScene {
     this.camera.aspect = w / h;
     // Portrait screens need a wider vertical field to fit the board.
     this.camera.fov = w / h < 1 ? 56 : 38;
+    this.fit = Math.min(1.5, Math.max(1, 0.66 / (w / h)));
     this.camera.updateProjectionMatrix();
   }
 
@@ -680,7 +683,7 @@ export class BoardScene {
   // Rendering loop
   // ----------------------------------------------------------------------------------------------------
   private renderOnce() {
-    this.camera.position.copy(this.camTarget).add(this.camOffset);
+    this.camera.position.copy(this.camTarget).addScaledVector(this.camOffset, this.fit);
     this.camera.lookAt(this.camTarget);
     this.renderer.render(this.scene, this.camera);
   }
