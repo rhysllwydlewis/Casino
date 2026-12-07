@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { balanceText, enterGame, waitIdle } from './helpers';
+import { balanceText, enterGame, passLobby, waitIdle } from './helpers';
 
 test.describe('base game', () => {
   test('loads and shows the starting balance', async ({ page }) => {
@@ -122,11 +122,12 @@ test.describe('preferences and session reminder', () => {
     const dialog = page.getByRole('dialog', { name: 'Settings' });
     await dialog.getByLabel('Autoplay spins').selectOption('25');
     await dialog.getByLabel('Session reminder').selectOption('15');
-    await dialog.getByLabel('Music').uncheck();
+    await dialog.getByLabel('Music', { exact: true }).uncheck();
     await page.keyboard.press('Escape');
     await page.locator('button[aria-label^="Spin the reels"]').click();
     await waitIdle(page);
     await page.reload();
+    await passLobby(page);
     await page.locator('.enter').click({ force: true });
     await expect(page.locator('.ro.balance')).toBeVisible({ timeout: 30_000 });
     expect(await balanceText(page)).toContain('£10,000.00');
@@ -134,7 +135,7 @@ test.describe('preferences and session reminder', () => {
     const again = page.getByRole('dialog', { name: 'Settings' });
     await expect(again.getByLabel('Autoplay spins')).toHaveValue('25');
     await expect(again.getByLabel('Session reminder')).toHaveValue('15');
-    await expect(again.getByLabel('Music')).not.toBeChecked();
+    await expect(again.getByLabel('Music', { exact: true })).not.toBeChecked();
   });
 
   test('the session reminder appears between rounds once it is due', async ({ page }) => {

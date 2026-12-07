@@ -5,6 +5,7 @@ All notable changes to MONOPOLY: Grand Fortune. This is an unofficial, non-affil
 ## Unreleased
 
 ### Added
+- **Casino lobby**: the game now opens on a premium demo casino home page with MON-OPOLY: Grand Fortune featured at the top. Its Play button is the only working control; every other tile, offer, jackpot and win is original artwork labelled as sample or coming soon. Animated, with a reduced-motion mode. See `docs/LOBBY.md` and `docs/screenshots/lobby`.
 - **OVERDRIVE** (optional, off on every load): a lightning switch beside the spin button that doubles the stake for a feature layer. Per-reel 35% overlays, a surge for three or four, and **OVERDRIVE: POWER GRID** (five reactors, charge pulses, cash, multipliers, a full-grid award, capped at 5,000× the extra stake) for five. The base reels, pays and features are unchanged. Free spins and Power Grid take no extra stake.
 - OVERDRIVE maths in `src/engine/overdrive`, exact Power Grid expectation, simulation (`npm run sim:od`, `npm run report:od`) and `docs/OVERDRIVE.md`.
 - Original procedural OVERDRIVE graphics library (`scripts/overdrive`, `npm run art:overdrive`) and original synthesised OVERDRIVE sound and soundtracks, with separate music and effects volumes and an offline audio level check in the developer panel.

@@ -42,6 +42,11 @@ Settings keeps your sound, quick-spin, autoplay and session-reminder choices in 
 The round buttons open the paytable, the rules, the sound settings, full screen, and **Reset demo** (restores the
 £10,000 balance and cancels anything in progress, including a bonus game).
 
+## Casino lobby
+
+The game opens on a demo casino lobby with this game featured at the top. **PLAY NOW** is the only working control;
+the other games, offers, jackpots and wins are labelled sample artwork. See [docs/LOBBY.md](docs/LOBBY.md).
+
 ## OVERDRIVE (optional)
 
 A lightning switch beside the spin button turns on **OVERDRIVE**. It is off on every load and only changes between
