@@ -11,7 +11,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "sim": "tsx src/sim/cli.ts",
-    "report": "tsx src/sim/report.ts"
+    "report": "tsx src/sim/report.ts",
+    "lint": "eslint .",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" \"e2e/**/*.ts\"",
+    "e2e": "playwright test --trace off"
   },
   "dependencies": {
     "@fontsource/cinzel": "^5.2.0",
@@ -23,15 +26,23 @@
     "three": "^0.180.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
     "@types/opentype.js": "^1.3.10",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@types/three": "^0.180.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
     "opentype.js": "^2.0.0",
+    "prettier": "^3.10.2",
     "tsx": "^4.20.0",
     "typescript": "^5.9.0",
+    "typescript-eslint": "^8.74.0",
     "vite": "^7.0.0",
     "vitest": "^3.2.0"
   }

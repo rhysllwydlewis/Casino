@@ -6,7 +6,8 @@ portfolio, a full 3D property-board bonus (the Grand Tour), Chance and Community
 > **This is an unofficial, non-affiliated private demonstration.** It uses **fictional credit only**. There are no
 > real-money wagers, deposits, withdrawals, payments, accounts or prizes. Your balance is £10,000 of play money on
 > every page load and is never saved. It is not affiliated with, endorsed by or connected to Hasbro or any official
-> MONOPOLY product. All artwork, music and sound are original and generated in the browser.
+> MONOPOLY product. The artwork is original (generated for this project; see [NOTICE.md](NOTICE.md)) and the music and
+> sound are generated in the browser.
 
 ## Play
 
@@ -24,10 +25,12 @@ npm run preview      # serves ./dist at http://localhost:4173
 
 Press **Enter the table** (this also unlocks browser audio), pick a stake with − / + or the stake button, and press
 **Spin** (or Space). Press again while the reels turn to stop them. **Quick** switches to the fast mode.
+**Hold** the spin button (or Space) for about half a second, or press **A**, to start autoplay. Any press stops it.
 
 | Control | Action |
 | --- | --- |
-| Space / Enter | Spin, stop the reels, or skip a win presentation |
+| Space / Enter | Spin, stop the reels, or skip a win presentation (hold Space for autoplay) |
+| A | Start or stop autoplay |
 | ↑ / ↓ | Raise or lower the stake |
 | M | Mute |
 | F | Full screen |
@@ -61,6 +64,8 @@ The round buttons open the paytable, the rules, the sound settings, full screen,
 | `npm run build` | Type-check and produce the static site in `dist/` |
 | `npm run preview` | Serve `dist/` locally |
 | `npm run typecheck` | `tsc --noEmit` |
+| `npm run lint` | ESLint |
+| `npm run e2e` | Playwright end-to-end and accessibility tests (needs `npx playwright install chromium` and a build) |
 | `npm test` | Unit tests (RNG, evaluator, wallet, features, RTP) |
 | `npm run sim -- --spins=10000000 --seed=1` | Run the simulator from the command line |
 | `npm run report` | Regenerate `docs/SIMULATION.md` (50M spins by default, takes several minutes) |
@@ -90,4 +95,16 @@ simulation of the real engine (see [docs/SIMULATION.md](docs/SIMULATION.md)).
 
 ## Art
 
-The symbols are photographs of game pieces generated with Higgsfield and cut out onto transparency; the cards, logo and lettering are original SVG. See [docs/ART.md](docs/ART.md) for the files, the prompts and the keying method, and [docs/AUDIT.md](docs/AUDIT.md) for the current audit and delivery plan. Hold the spin button for 0.6 seconds (or press A) to start autoplay; any press stops it, and it also stops on a feature, a win of 50× stake or more, or a low balance. Nothing is taken from Hasbro's artwork, and this remains an unofficial, non-affiliated demonstration.
+The symbols are photographs of game pieces generated with Higgsfield and cut out onto transparency; the cards, logo,
+board and lettering are original. See [docs/ART.md](docs/ART.md) for the files, the prompts and the keying method.
+Nothing is taken from Hasbro's artwork, and this remains an unofficial, non-affiliated demonstration.
+
+## Quality
+
+- `npm run lint`, `npm run typecheck` and `npm test` (57 tests) run on every pull request, with a production build and
+  a Playwright end-to-end run that includes an axe accessibility scan. See [.github/workflows/ci.yml](.github/workflows/ci.yml).
+- [docs/AUDIT.md](docs/AUDIT.md) records the audit behind the current work and what could not be verified without a real
+  device (sound by ear, real GPU frame rates, a physical phone).
+- Pushing to `main` can publish the demo to GitHub Pages ([pages.yml](.github/workflows/pages.yml)); switch it on under
+  Settings > Pages > Source: GitHub Actions.
+- See [CONTRIBUTING.md](CONTRIBUTING.md) and the [CHANGELOG](CHANGELOG.md).

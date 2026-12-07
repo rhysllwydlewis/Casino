@@ -488,3 +488,4 @@ b { font-weight: 700; }
 /* Phone portrait: keep the reels close under the jackpots; move the developer button clear of the tools */
 @media (orientation: portrait) { .reel-area { align-items: flex-start; padding-top: 6px; } }
 .dev-tab { top: 8px; bottom: auto; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
