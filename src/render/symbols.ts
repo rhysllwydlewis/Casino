@@ -1,5 +1,5 @@
 import type { SymbolId } from '../engine/config';
-import { ART, type ArtId } from './art';
+import { ART, EMPIRE_SVG, type ArtId } from './art';
 import { bevelText, crown, svg, text } from './svgkit';
 
 /**
@@ -65,7 +65,7 @@ function deed(id: 'DEED_MF' | 'DEED_PL'): string {
 }
 
 /** Builds every symbol. Call after loadArt(), because the SVGs embed the photographs. */
-export function buildSymbolSvgs(): Record<SymbolId, string> {
+export function buildSymbolSvgs(useEmpire = true): Record<SymbolId, string> {
   const original: Record<SymbolId, string> = {
   TEN: rank('10', 'blue', 120),
   JACK: rank('J', 'gold', 150),
@@ -103,25 +103,5 @@ export function buildSymbolSvgs(): Record<SymbolId, string> {
   JACKPOT: svg(`${piece('crown', { w: 176, y: -10 })}${banner('JACKPOT', 134, 27, '#e3191f', 184)}
     ${text('£', { x: 100, y: 124, size: 40, w: 'k', anchor: 'middle', fill: '#f9d649', stroke: INK, sw: 2.2 })}`),
   };
-  // Crops from the approved Empire Edition art, not a screenshot of the game UI.
-  // Keep original assets for KEY, VAULT, TYCOON and JACKPOT to preserve their distinct identities.
-  const premium = (id: ArtId) => svg(`<defs><clipPath id="empireClip"><rect x="1" y="1" width="198" height="198" rx="8"/></clipPath></defs><rect x="1" y="1" width="198" height="198" rx="8" fill="#081c2a"/><image href="${ART[id]}" x="1" y="1" width="198" height="198" preserveAspectRatio="xMidYMid meet" clip-path="url(#empireClip)"/>`);
-  return { ...original,
-    TEN: premium('eTen'),
-    JACK: premium('eJack'),
-    QUEEN: premium('eQueen'),
-    KING: premium('eKing'),
-    ACE: premium('eAce'),
-    HOUSES: premium('eHouse'),
-    TRAIN: premium('eTrain'),
-    CAR: premium('eCar'),
-    DEED_PL: premium('eParklane'),
-    DEED_MF: premium('eMayfair'),
-    HAT: premium('eHat'),
-    HOTEL: premium('eHotel'),
-    WILD: premium('eWild'),
-    SCATTER: premium('eScatter'),
-    CHANCE: premium('eChance'),
-    CHEST: premium('eChest'),
-  };
+  return useEmpire ? { ...original, ...EMPIRE_SVG } : original;
 }
