@@ -70,6 +70,19 @@ test.describe('autoplay', () => {
 });
 
 test.describe('information screens', () => {
+  test('Escape closes settings even while a control inside has focus', async ({ page }) => {
+    await enterGame(page);
+    await page.locator('button[aria-label="Sound settings"]').click();
+    const dialog = page.getByRole('dialog', { name: 'Settings' });
+    await dialog.getByLabel('Sound effects').focus();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await page.locator('button[aria-label="Sound settings"]').click();
+    await dialog.getByLabel('Autoplay spins').focus();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  });
+
   test('paytable opens and closes with the keyboard', async ({ page }) => {
     await enterGame(page);
     await page.locator('button[aria-label="Paytable"]').click();
@@ -99,6 +112,43 @@ test.describe('dialog focus', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(opener).toBeFocused();
+  });
+});
+
+test.describe('preferences and session reminder', () => {
+  test('sound and autoplay choices are remembered, but the balance is not', async ({ page }) => {
+    await enterGame(page);
+    await page.locator('button[aria-label="Sound settings"]').click();
+    const dialog = page.getByRole('dialog', { name: 'Settings' });
+    await dialog.getByLabel('Autoplay spins').selectOption('25');
+    await dialog.getByLabel('Session reminder').selectOption('15');
+    await dialog.getByLabel('Music').uncheck();
+    await page.keyboard.press('Escape');
+    await page.locator('button[aria-label^="Spin the reels"]').click();
+    await waitIdle(page);
+    await page.reload();
+    await page.locator('.enter').click({ force: true });
+    await expect(page.locator('.ro.balance')).toBeVisible({ timeout: 30_000 });
+    expect(await balanceText(page)).toContain('£10,000.00');
+    await page.locator('button[aria-label="Sound settings"]').click();
+    const again = page.getByRole('dialog', { name: 'Settings' });
+    await expect(again.getByLabel('Autoplay spins')).toHaveValue('25');
+    await expect(again.getByLabel('Session reminder')).toHaveValue('15');
+    await expect(again.getByLabel('Music')).not.toBeChecked();
+  });
+
+  test('the session reminder appears between rounds once it is due', async ({ page }) => {
+    await page.clock.install();
+    await enterGame(page);
+    await page.locator('button[aria-label="Sound settings"]').click();
+    await page.getByRole('dialog', { name: 'Settings' }).getByLabel('Session reminder').selectOption('15');
+    await page.keyboard.press('Escape');
+    await page.clock.fastForward('16:00');
+    const dialog = page.getByRole('dialog', { name: 'Session reminder' });
+    await expect(dialog).toBeVisible({ timeout: 15_000 });
+    await expect(dialog.getByText('You have been playing for')).toBeVisible();
+    await dialog.getByRole('button', { name: 'KEEP PLAYING' }).click();
+    await expect(dialog).toBeHidden();
   });
 });
 

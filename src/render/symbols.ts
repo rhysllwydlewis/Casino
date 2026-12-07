@@ -1,5 +1,5 @@
 import type { SymbolId } from '../engine/config';
-import { ART, type ArtId } from './art';
+import { ART, EMPIRE_SVG, type ArtId } from './art';
 import { bevelText, crown, svg, text } from './svgkit';
 
 /**
@@ -65,8 +65,8 @@ function deed(id: 'DEED_MF' | 'DEED_PL'): string {
 }
 
 /** Builds every symbol. Call after loadArt(), because the SVGs embed the photographs. */
-export function buildSymbolSvgs(): Record<SymbolId, string> {
-  return {
+export function buildSymbolSvgs(useEmpire = true): Record<SymbolId, string> {
+  const original: Record<SymbolId, string> = {
   TEN: rank('10', 'blue', 120),
   JACK: rank('J', 'gold', 150),
   QUEEN: rank('Q', 'gold', 150),
@@ -103,4 +103,5 @@ export function buildSymbolSvgs(): Record<SymbolId, string> {
   JACKPOT: svg(`${piece('crown', { w: 176, y: -10 })}${banner('JACKPOT', 134, 27, '#e3191f', 184)}
     ${text('£', { x: 100, y: 124, size: 40, w: 'k', anchor: 'middle', fill: '#f9d649', stroke: INK, sw: 2.2 })}`),
   };
+  return useEmpire ? { ...original, ...EMPIRE_SVG } : original;
 }

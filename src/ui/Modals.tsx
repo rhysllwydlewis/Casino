@@ -5,9 +5,10 @@ import {
   MAX_TOUR_MULTIPLIER, MAX_WIN_MULT, PAYLINES, PAYTABLE, SCATTER_PAY, SYMBOL_INFO, TOUR_ROLLS, STAKES, type SymbolId,
 } from '../engine/config';
 import { GROUP_AWARD, PLOTS } from '../engine/freeSpins';
+import { formatDuration, REMINDER_CHOICES } from '../game/prefs';
 import { AUTO_LOSS_CHOICES, AUTO_SPIN_CHOICES, AUTO_WIN_CHOICES } from '../game/autoplay';
 import { game } from '../game/controller';
-import { gbp, store, useGame } from '../game/store';
+import { gbp, signedGbp, store, useGame } from '../game/store';
 import { overdriveStake } from '../engine/overdrive/stake';
 import { symbolUrl } from '../render/textures';
 import { OVERLAY_CHANCE, PG_CORE_BONUS, PG_FULL_GRID, PG_MAX_PULSES, PG_MAX_WIN, PG_PULSES, PG_REACTORS, PG_SEGMENTS, SURGE_PERMILLE, OD_STAKE_PERCENT, PG_CASH, PG_MULT, PG_OUTCOMES, PG_WEIGHT_TOTAL } from '../engine/overdrive/config';
@@ -233,6 +234,7 @@ function Rules() {
 
 function Settings() {
   const cfg = useGame((x) => x.autoCfg);
+  const reminder = useGame((x) => x.reminderMins);
   const [, force] = useState(0);
   const s = audio.settings;
   const set = (fn: () => void) => { fn(); force((n) => n + 1); };
@@ -278,6 +280,14 @@ function Settings() {
             {AUTO_LOSS_CHOICES.map((n) => <option key={n} value={n}>{n === 0 ? 'Off' : gbp(n, true)}</option>)}
           </select>
         </label>
+        <h3 className="set-h">Responsible play</h3>
+        <label className="row">
+          <span>Remind me of my session</span>
+          <select value={reminder} onChange={(e) => game.setReminder(Number(e.target.value))} aria-label="Session reminder">
+            {REMINDER_CHOICES.map((n) => <option key={n} value={n}>{n === 0 ? 'Off' : `Every ${n} minutes`}</option>)}
+          </select>
+        </label>
+        <p className="note">Your sound, quick spin, autoplay and reminder choices are remembered in this browser. Your balance is not: it always starts at £10,000 of play money.</p>
         <p className="note">Hold the spin button for a moment, or hold Space, or press A, to start autoplay. Any press stops it.</p>
         <p className="note">All sound is generated live in your browser. Nothing is downloaded.{reduce ? ' Your device asks for reduced motion, so screen shake and heavy effects are turned down.' : ''}</p>
         <button className="gold-btn" onClick={() => { audio.click(); store.set({ modal: null }); }}>DONE</button>
@@ -286,8 +296,32 @@ function Settings() {
   );
 }
 
+function Reminder() {
+  const s = useGame((x) => x);
+  const [played] = useState(() => Date.now() - s.sessionStart);
+  return (
+    <Frame title="Session reminder">
+      <div className="settings">
+        <p className="lead">You have been playing for {formatDuration(played)}.</p>
+        <ul className="facts">
+          <li><span>Rounds played</span><b>{s.rounds}</b></li>
+          <li><span>Staked</span><b>{gbp(s.sessionStaked)}</b></li>
+          <li><span>Returned</span><b>{gbp(s.sessionReturned)}</b></li>
+          <li><span>Net result</span><b>{signedGbp(s.sessionNet)}</b></li>
+        </ul>
+        <p className="note">This is a demonstration with fictional credit, but real play should never feel like a chore. Take a break whenever you like.</p>
+        <div className="btn-row">
+          <button className="gold-btn" onClick={() => { audio.click(); store.set({ modal: null }); }}>KEEP PLAYING</button>
+          <button className="gold-btn quiet" onClick={() => { void game.resetDemo(); store.set({ modal: null }); }}>RESET DEMO</button>
+        </div>
+      </div>
+    </Frame>
+  );
+}
+
 export function Modals() {
   const m = useGame((s) => s.modal);
+  if (m === 'reminder') return <Reminder />;
   if (m === 'paytable') return <Paytable />;
   if (m === 'rules') return <Rules />;
   if (m === 'settings') return <Settings />;

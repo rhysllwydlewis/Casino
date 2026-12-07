@@ -47,6 +47,9 @@ Every piece used this shared suffix: *professional studio product photograph, ma
 
 An SVG drawn as an image cannot fetch other files, so each photograph has to be inlined as a data URL. Doing that at build time put about 400 kB of images into the main script. `loadArt()` fetches the files separately at start-up, so the browser caches them on their own and the main script is about half the size.
 
+## Empire Edition cosmetic refresh
+The approved ChatGPT demo artwork is reused as WebP crops in `src/assets/empire/`. Reviewed SVG derivatives embed the original raster crop and a hand-refined silhouette mask, retaining transparency outside the piece. The Park Lane deed's colour band is corrected to dark blue to match the property group. Original unmodified WebP crops are retained as source reference; several are modest resolution and the masks cannot recover detail that was not in the source. Four unmatched symbols (key, money sack, tycoon and jackpot) still use the original art. The loader fetches replacement SVGs, loads only four required legacy pieces initially, and falls back to the original symbol if a replacement is unavailable or empty. The new board introduction image uses a central detail without the misleading fixed GO award; the live 3D board is unchanged. No fixed jackpot amounts or credits from reference screenshots are used. No engine, RNG, payout or feature logic was changed.
+
 ## OVERDRIVE graphics library
 
 The OVERDRIVE art is **procedural**: original SVG drawn by TypeScript in `scripts/overdrive/` (`common.ts` for shared

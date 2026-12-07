@@ -1,0 +1,23 @@
+{
+    auto_https off
+    admin off
+}
+
+# Railway terminates TLS at its edge and injects PORT.
+:{$PORT:8080} {
+    root * /srv
+    encode zstd gzip
+
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        X-Robots-Tag "noindex, nofollow"
+    }
+
+    # Revalidate HTML so each deployment points to the latest hashed assets.
+    @entry path / /index.html
+    header @entry Cache-Control "no-cache"
+
+    respond /healthz "ok" 200
+    file_server
+}

@@ -18,7 +18,16 @@ import { Modals } from './Modals';
 import { Overlays } from './Overlays';
 
 const BEAMS = beamsLayer();
-const LOGO = logoSvg();
+const LOGO_FALLBACK = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(logoSvg());
+
+function BrandLogo() {
+  return <img src={ART_URL.eLogo} alt="MON-OPOLY: Grand Fortune" onError={(e) => {
+    const el = e.currentTarget;
+    if (el.dataset.fallback) return;
+    el.dataset.fallback = 'true';
+    el.src = LOGO_FALLBACK;
+  }} />;
+}
 
 // ------------------------------------------------------------------------------------------------------
 // Environment: layered London scene with pointer parallax
@@ -59,7 +68,7 @@ function Environment() {
   }, []);
   return (
     <div ref={ref} className={`env theme-${theme}`} aria-hidden="true">
-      <div className="layer table" style={{ ['--d' as string]: 0.5, backgroundImage: `url(${ART_URL.table})` }} />
+      <div className="layer table" style={{ ['--d' as string]: 0.5, backgroundImage: `url(${ART_URL.eStreet}), url(${ART_URL.table})` }} />
       <div className="layer beams" style={{ ['--d' as string]: 0.7 }} dangerouslySetInnerHTML={{ __html: BEAMS }} />
       <div className="vignette" />
     </div>
@@ -265,7 +274,7 @@ function Cabinet({ hostRef }: { hostRef: React.RefObject<HTMLDivElement | null> 
   return (
     <main className={`cabinet theme-${theme} ${od ? 'od' : ''}`}>
       <header className="title">
-        <div className="logo" dangerouslySetInnerHTML={{ __html: LOGO }} role="img" aria-label={od ? 'Monopoly Grand Fortune, OVERDRIVE on' : 'Monopoly Grand Fortune'} />
+        <div className="logo"><BrandLogo /></div>
         {od && <img className="od-logo" src={odUrl('logo-overdrive')} alt="" draggable={false} />}
       </header>
       {fsActive ? <FsHud /> : <JackpotBar />}
@@ -376,6 +385,7 @@ function SpinButton() {
       <span className="spin-hold" />
       <span className="spin-core">
         <Icon name={auto ? 'stop' : phase === 'spinning' ? 'stop' : 'spin'} size={46} />
+        {phase === 'idle' && !auto && !broke && <img className="empire-spin-art" src={ART_URL.eSpin} alt="" onError={(e) => { e.currentTarget.hidden = true; }} />}
         <em>{label}</em>
         {auto && <small className="auto-count">{cfgSpins > 0 ? `${autoCount}/${cfgSpins}` : autoCount}</small>}
       </span>
@@ -503,7 +513,7 @@ function Intro() {
   return (
     <div className={`intro ${leaving ? 'leaving' : ''}`}>
       <div className="intro-inner">
-        <div className="intro-logo" dangerouslySetInnerHTML={{ __html: LOGO }} />
+        <div className="intro-logo"><BrandLogo /></div>
         <div className="intro-tag">An unofficial fictional-credit demonstration</div>
         {!ready ? (
           <div className="loader" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p * 100)}>
@@ -568,11 +578,17 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    const t = window.setInterval(() => game.checkReminder(), 5000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
       const s = store.state;
+      // Escape closes a dialog even when focus is on one of its form controls.
       if (e.key === 'Escape' && s.modal) { store.set({ modal: null }); return; }
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
       if (e.shiftKey && e.key.toLowerCase() === 'd' && s.devEnabled) { store.set({ modal: s.modal === 'dev' ? null : 'dev' }); return; }
       if (s.gridActive && !s.modal && !s.overlay) {
         if ((e.key === ' ' || e.key === 'Enter') && t?.tagName !== 'BUTTON') {

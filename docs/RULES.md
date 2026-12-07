@@ -8,6 +8,8 @@ real money, no deposit, no withdrawal and no prize of any kind. The balance star
 * 5 reels × 3 rows, **25 paylines**, always active. The stake is the total for all lines.
 * Stakes: £1, £2, £5, £10, £20, £25, £50, £100, £250, £500. The default is £10. The stake cannot be changed while a
   round is running.
+* A **session reminder** appears between rounds every 60 minutes by default (Settings: off, 15, 30 or 60 minutes). It shows
+  the time played, the rounds, the total staked and returned and the net result, and it stops autoplay.
 * Wins pay left to right on adjacent reels, starting on reel 1. Three, four or five of a kind pay. The highest win on
   each line is paid and different lines are added together.
 * **Wild** appears on reels 2, 3 and 4 and substitutes for every paying symbol. It does not substitute for the

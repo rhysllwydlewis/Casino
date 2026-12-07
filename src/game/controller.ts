@@ -27,6 +27,7 @@ import { fx } from '../render/fx';
 import { reducedMotion, startPerfMonitor } from '../render/perf';
 import { ReelsView, type SpinPlan } from '../render/reels';
 import { shouldStopAuto, type AutoConfig } from './autoplay';
+import { reminderDue } from './prefs';
 import { loadSymbols } from '../render/textures';
 import type { BoardScene } from '../render/board3d';
 import { Cancelled, cancelOverlays, closeOverlay, hooks, showOverlay } from './overlays';
@@ -259,6 +260,19 @@ export class GameController {
 
   setAutoConfig(patch: Partial<AutoConfig>) {
     store.set({ autoCfg: { ...store.state.autoCfg, ...patch } });
+  }
+
+  setReminder(mins: number) {
+    store.set({ reminderMins: mins, lastReminder: Date.now() });
+  }
+
+  /** Called every few seconds. Shows the session reminder between rounds once it is due, and stops autoplay. */
+  checkReminder() {
+    const s = store.state;
+    if (!reminderDue(Date.now(), s.lastReminder, s.reminderMins)) return;
+    if (s.phase !== 'idle' || s.modal || s.overlay || s.tourActive) return;
+    this.stopAuto();
+    store.set({ modal: 'reminder', lastReminder: Date.now() });
   }
 
   /** Decides after each round whether autoplay carries on. */
@@ -1045,6 +1059,8 @@ export class GameController {
       winLines: null,
       ctaReset: false,
       balance: START_BALANCE,
+      sessionStart: Date.now(),
+      lastReminder: Date.now(),
       message: { text: 'DEMO RESET', kind: 'info', sub: 'Balance restored to £10,000 of fictional credit' },
     });
     fx.setTheme('base');

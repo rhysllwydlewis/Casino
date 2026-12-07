@@ -7,11 +7,14 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles/main.css';
 import './styles/overdrive.css';
+import { startPrefsSync } from './game/prefsSync';
 import { ART_URL } from './render/art';
 import { App } from './ui/App';
 
 document.documentElement.style.setProperty('--art-chest', `url(${ART_URL.chest})`);
-document.documentElement.style.setProperty('--art-table', `url(${ART_URL.table})`);
+document.documentElement.style.setProperty('--art-table', `url(${ART_URL.eStreet})`);
+
+startPrefsSync();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
