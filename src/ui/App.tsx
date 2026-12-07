@@ -1,4 +1,4 @@
-import { ART } from '../render/art';
+import { ART_URL } from '../render/art';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { audio } from '../audio/audio';
 import { JACKPOT_LEVELS, JACKPOTS, STAKES, type JackpotLevel } from '../engine/config';
@@ -56,7 +56,7 @@ function Environment() {
   }, []);
   return (
     <div ref={ref} className={`env theme-${theme}`} aria-hidden="true">
-      <div className="layer table" style={{ ['--d' as string]: 0.5, backgroundImage: `url(${ART.table})` }} />
+      <div className="layer table" style={{ ['--d' as string]: 0.5, backgroundImage: `url(${ART_URL.table})` }} />
       <div className="layer beams" style={{ ['--d' as string]: 0.7 }} dangerouslySetInnerHTML={{ __html: BEAMS }} />
       <div className="vignette" />
     </div>
