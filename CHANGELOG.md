@@ -18,6 +18,7 @@ All notable changes to MONOPOLY: Grand Fortune. This is an unofficial, non-affil
 - Main script chunk reduced from about 890 kB to about 470 kB (480 kB to 160 kB gzipped).
 
 ### Fixed
+- Autoplay started by holding Space now counts the first spin towards the loss limit, and a pending Space hold is cancelled if the window loses focus.
 - Dialogs and bonus overlays now keep keyboard focus inside and return it to the button that opened them.
 - The Grand Tour board is fully visible on a phone in portrait.
 - Dev-only dependency advisories cleared (vitest 5.1.2).

@@ -42,7 +42,7 @@ test.describe('autoplay', () => {
     await expect(stop).toBeVisible({ timeout: 10_000 });
     await page.waitForTimeout(3_000);
     await stop.click();
-    await expect(page.locator('button[aria-label^="Spin the reels"]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('button[aria-label^="Spin the reels"]')).toBeEnabled({ timeout: 30_000 });
   });
 
   test('holding the spin button starts autoplay', async ({ page }) => {
@@ -55,7 +55,7 @@ test.describe('autoplay', () => {
     await page.mouse.up();
     await expect(page.locator('button[aria-label="Stop autoplay"]')).toBeVisible({ timeout: 10_000 });
     await page.locator('button[aria-label="Stop autoplay"]').click();
-    await expect(page.locator('button[aria-label^="Spin the reels"]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('button[aria-label^="Spin the reels"]')).toBeEnabled({ timeout: 30_000 });
   });
 
   test('autoplay settings are available', async ({ page }) => {
