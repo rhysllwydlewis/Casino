@@ -20,6 +20,7 @@ import { Wallet } from '../engine/wallet';
 import { fx } from '../render/fx';
 import { reducedMotion, startPerfMonitor } from '../render/perf';
 import { ReelsView, type SpinPlan } from '../render/reels';
+import { shouldStopAuto, type AutoConfig } from './autoplay';
 import { loadSymbols } from '../render/textures';
 import type { BoardScene } from '../render/board3d';
 import { Cancelled, cancelOverlays, closeOverlay, hooks, showOverlay } from './overlays';
@@ -178,10 +179,13 @@ export class GameController {
     void this.spin();
   }
 
-  /** Hold the spin button to start autoplay. It stops on a feature, a big win, a low balance or any press. */
+  private autoStartBalance = 0;
+
+  /** Hold the spin button to start autoplay. The rules for stopping are in autoplay.ts and the settings. */
   async startAuto() {
     await audio.unlock();
     if (store.state.auto || store.state.phase === 'loading' || store.state.phase === 'title') return;
+    this.autoStartBalance = this.wallet.balance;
     store.set({ auto: true, autoCount: 0 });
     this.msg('AUTOPLAY ON', 'info', 'Press the button to stop');
     if (store.state.phase === 'idle') void this.spin();
@@ -193,19 +197,24 @@ export class GameController {
     if (reason) this.msg(reason.toUpperCase(), 'info');
   }
 
+  setAutoConfig(patch: Partial<AutoConfig>) {
+    store.set({ autoCfg: { ...store.state.autoCfg, ...patch } });
+  }
+
   /** Decides after each round whether autoplay carries on. */
   private autoNext(result: RoundResult) {
     if (!store.state.auto) return;
-    const bigWin = result.totalWin >= result.stake * 50;
-    if (result.features.length || bigWin || result.capped) {
-      this.stopAuto(result.features.length ? 'Autoplay stopped: feature played' : 'Autoplay stopped: big win');
+    const played = store.state.autoCount + 1;
+    store.set({ autoCount: played });
+    const why = shouldStopAuto(
+      store.state.autoCfg,
+      { totalWin: result.totalWin, stake: result.stake, featureCount: result.features.length, capped: result.capped },
+      { played, balance: this.wallet.balance, startBalance: this.autoStartBalance, canAffordNext: this.wallet.canAfford(this.stake) },
+    );
+    if (why) {
+      this.stopAuto(why);
       return;
     }
-    if (!this.wallet.canAfford(this.stake)) {
-      this.stopAuto('Autoplay stopped: balance too low');
-      return;
-    }
-    store.set({ autoCount: store.state.autoCount + 1 });
     const ep = this.epoch;
     const delay = result.totalWin > 0 ? 1100 : 350;
     setTimeout(() => {

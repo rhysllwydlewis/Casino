@@ -1,3 +1,4 @@
+import { DEFAULT_AUTO, type AutoConfig } from './autoplay';
 import { useSyncExternalStore } from 'react';
 import { DEFAULT_STAKE_INDEX, START_BALANCE, STAKES } from '../engine/config';
 import type { FsSpin } from '../engine/freeSpins';
@@ -73,6 +74,7 @@ export interface GameState {
   /** Autoplay: on while true; autoCount counts the spins played in this run. */
   auto: boolean;
   autoCount: number;
+  autoCfg: AutoConfig;
 }
 
 export const initialState = (): GameState => ({
@@ -105,6 +107,7 @@ export const initialState = (): GameState => ({
   ctaReset: false,
   auto: false,
   autoCount: 0,
+  autoCfg: { ...DEFAULT_AUTO },
 });
 
 type Listener = () => void;

@@ -5,6 +5,8 @@ import {
   MAX_TOUR_MULTIPLIER, MAX_WIN_MULT, PAYLINES, PAYTABLE, SCATTER_PAY, SYMBOL_INFO, TOUR_ROLLS, STAKES, type SymbolId,
 } from '../engine/config';
 import { GROUP_AWARD, PLOTS } from '../engine/freeSpins';
+import { AUTO_LOSS_CHOICES, AUTO_SPIN_CHOICES, AUTO_WIN_CHOICES } from '../game/autoplay';
+import { game } from '../game/controller';
 import { gbp, store, useGame } from '../game/store';
 import { symbolUrl } from '../render/textures';
 import { Icon } from './icons';
@@ -175,12 +177,13 @@ function Rules() {
 }
 
 function Settings() {
+  const cfg = useGame((x) => x.autoCfg);
   const [, force] = useState(0);
   const s = audio.settings;
   const set = (fn: () => void) => { fn(); force((n) => n + 1); };
   const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   return (
-    <Frame title="Sound and display">
+    <Frame title="Settings">
       <div className="settings">
         <label className="row">
           <span>Master volume</span>
@@ -190,6 +193,27 @@ function Settings() {
         <label className="row check"><span>Music</span><input type="checkbox" checked={s.music} onChange={(e) => set(() => audio.setMusic(e.target.checked))} /></label>
         <label className="row check"><span>Sound effects</span><input type="checkbox" checked={s.sfx} onChange={(e) => set(() => audio.setSfx(e.target.checked))} /></label>
         <label className="row check"><span>Mute everything</span><input type="checkbox" checked={s.muted} onChange={(e) => set(() => audio.setMuted(e.target.checked))} /></label>
+        <h3 className="set-h">Autoplay</h3>
+        <label className="row">
+          <span>Number of spins</span>
+          <select value={cfg.spins} onChange={(e) => game.setAutoConfig({ spins: Number(e.target.value) })} aria-label="Autoplay spins">
+            {AUTO_SPIN_CHOICES.map((n) => <option key={n} value={n}>{n === 0 ? 'Until stopped' : `${n} spins`}</option>)}
+          </select>
+        </label>
+        <label className="row check"><span>Stop when a feature starts</span><input type="checkbox" checked={cfg.stopOnFeature} onChange={(e) => game.setAutoConfig({ stopOnFeature: e.target.checked })} /></label>
+        <label className="row">
+          <span>Stop on a single win of</span>
+          <select value={cfg.stopOnWinX} onChange={(e) => game.setAutoConfig({ stopOnWinX: Number(e.target.value) })} aria-label="Stop on win multiple">
+            {AUTO_WIN_CHOICES.map((n) => <option key={n} value={n}>{n === 0 ? 'Off' : `${n}× stake or more`}</option>)}
+          </select>
+        </label>
+        <label className="row">
+          <span>Stop after losing</span>
+          <select value={cfg.lossLimit} onChange={(e) => game.setAutoConfig({ lossLimit: Number(e.target.value) })} aria-label="Autoplay loss limit">
+            {AUTO_LOSS_CHOICES.map((n) => <option key={n} value={n}>{n === 0 ? 'Off' : gbp(n, true)}</option>)}
+          </select>
+        </label>
+        <p className="note">Hold the spin button for a moment, or hold Space, or press A, to start autoplay. Any press stops it.</p>
         <p className="note">All sound is generated live in your browser. Nothing is downloaded.{reduce ? ' Your device asks for reduced motion, so screen shake and heavy effects are turned down.' : ''}</p>
         <button className="gold-btn" onClick={() => { audio.click(); store.set({ modal: null }); }}>DONE</button>
       </div>

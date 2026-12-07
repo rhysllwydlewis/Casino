@@ -200,6 +200,7 @@ function SpinButton() {
   const idx = useGame((s) => s.stakeIndex);
   const auto = useGame((s) => s.auto);
   const autoCount = useGame((s) => s.autoCount);
+  const cfgSpins = useGame((s) => s.autoCfg.spins);
   const broke = balance < STAKES[idx] && phase === 'idle';
   const label = auto ? 'AUTO' : phase === 'spinning' ? 'STOP' : phase === 'presenting' ? 'SKIP' : 'SPIN';
   const enabled = auto || phase === 'idle' || phase === 'spinning' || phase === 'presenting';
@@ -226,6 +227,7 @@ function SpinButton() {
       className={`spin ${phase} ${broke ? 'broke' : ''} ${auto ? 'auto' : ''} ${holding ? 'holding' : ''}`}
       aria-label={auto ? 'Stop autoplay' : label === 'SPIN' ? 'Spin the reels. Hold to start autoplay' : label === 'STOP' ? 'Stop the reels' : 'Skip the win presentation'}
       disabled={!enabled}
+      title={auto ? 'Stop autoplay' : 'Hold for autoplay'}
       onPointerDown={down}
       onPointerUp={clear}
       onPointerLeave={clear}
@@ -244,7 +246,7 @@ function SpinButton() {
       <span className="spin-core">
         <Icon name={auto ? 'stop' : phase === 'spinning' ? 'stop' : 'spin'} size={46} />
         <em>{label}</em>
-        {auto && <small className="auto-count">{autoCount}</small>}
+        {auto && <small className="auto-count">{cfgSpins > 0 ? `${autoCount}/${cfgSpins}` : autoCount}</small>}
       </span>
     </button>
   );
@@ -391,6 +393,8 @@ function Intro() {
 // ------------------------------------------------------------------------------------------------------
 // Root
 // ------------------------------------------------------------------------------------------------------
+let spaceHold = 0;
+
 export function App() {
   const hostRef = useRef<HTMLDivElement>(null);
   const fxRef = useRef<HTMLCanvasElement>(null);
@@ -420,15 +424,32 @@ export function App() {
       if (e.key === ' ' || e.key === 'Enter') {
         if ((t as HTMLElement)?.tagName === 'BUTTON' && e.key === 'Enter') return;
         e.preventDefault();
+        if (e.repeat) return;
+        const wasAuto = s.auto;
         void game.onSpinPressed();
+        // Holding Space for a moment starts autoplay, like holding the button.
+        if (e.key === ' ' && !wasAuto) {
+          if (spaceHold) window.clearTimeout(spaceHold);
+          spaceHold = window.setTimeout(() => void game.startAuto(), 600);
+        }
       } else if (e.key === 'ArrowUp') game.stakeStep(1);
       else if (e.key === 'ArrowDown') game.stakeStep(-1);
       else if (e.key === 'a' || e.key === 'A') { if (s.auto) game.stopAuto('Autoplay stopped'); else void game.startAuto(); }
       else if (e.key.toLowerCase() === 'm') audio.setMuted(!audio.settings.muted);
       else if (e.key.toLowerCase() === 'f') void game.toggleFullscreen();
     };
+    const onUp = (e: KeyboardEvent) => {
+      if (e.key === ' ' && spaceHold) {
+        window.clearTimeout(spaceHold);
+        spaceHold = 0;
+      }
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keyup', onUp);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onUp);
+    };
   }, []);
 
   // Unlock audio on the very first interaction anywhere (autoplay policy).

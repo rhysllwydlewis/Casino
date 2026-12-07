@@ -10,6 +10,7 @@ import { ART_URL } from './render/art';
 import { App } from './ui/App';
 
 document.documentElement.style.setProperty('--art-chest', `url(${ART_URL.chest})`);
+document.documentElement.style.setProperty('--art-table', `url(${ART_URL.table})`);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
