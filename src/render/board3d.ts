@@ -7,7 +7,6 @@ import {
   CanvasTexture,
   CircleGeometry,
   Color,
-  ConeGeometry,
   CylinderGeometry,
   DirectionalLight,
   DoubleSide,
@@ -111,226 +110,267 @@ function wrapText(c: CanvasRenderingContext2D, text: string, maxW: number): stri
   return lines;
 }
 
-function drawTile(sq: Square, aniso: number): CanvasTexture {
+const PAPER = '#cfe6d2';
+const PAPER_LO = '#bddcc3';
+const INK = '#14110a';
+
+function drawTile(sq: Square, aniso: number, q = 1): CanvasTexture {
   const corner = sq.index % 10 === 0;
   const W = corner ? 512 : 320;
   const H = corner ? 512 : 533;
-  return canvasTex(W, H, (c) => {
+  const tex = canvasTex(Math.round(W * q), Math.round(H * q), (c) => {
+    c.scale(q, q);
     const g = c.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#f6efd6');
-    g.addColorStop(1, '#e5d9b3');
+    g.addColorStop(0, PAPER);
+    g.addColorStop(1, PAPER_LO);
     c.fillStyle = g;
     c.fillRect(0, 0, W, H);
-    c.strokeStyle = '#8a7436';
-    c.lineWidth = 6;
-    c.strokeRect(3, 3, W - 6, H - 6);
+    c.strokeStyle = INK;
+    c.lineWidth = 7;
+    c.strokeRect(3.5, 3.5, W - 7, H - 7);
     c.textAlign = 'center';
-    c.fillStyle = '#1b1710';
+    c.fillStyle = INK;
     const grp = sq.group ? GROUPS[sq.group] : null;
     const jackpot = JACKPOT_LEVELS.find((l) => JACKPOTS[l].square === sq.index);
     let y = 0;
     if (grp) {
-      const bh = 118;
+      const bh = 132;
       c.fillStyle = grp.colour;
-      c.fillRect(6, 6, W - 12, bh);
-      const sh = c.createLinearGradient(0, 6, 0, bh);
-      sh.addColorStop(0, 'rgba(255,255,255,.35)');
-      sh.addColorStop(0.5, 'rgba(255,255,255,0)');
-      sh.addColorStop(1, 'rgba(0,0,0,.25)');
-      c.fillStyle = sh;
-      c.fillRect(6, 6, W - 12, bh);
-      c.strokeStyle = '#2a2108';
-      c.lineWidth = 3;
-      c.strokeRect(6, 6, W - 12, bh);
-      y = bh + 12;
+      c.fillRect(3.5, 3.5, W - 7, bh);
+      c.strokeStyle = INK;
+      c.lineWidth = 5;
+      c.strokeRect(3.5, 3.5, W - 7, bh);
+      y = bh + 8;
       if (jackpot) {
         c.fillStyle = '#fff';
-        c.font = `900 34px ${FONT}`;
-        c.fillText(JACKPOTS[jackpot].label.toUpperCase(), W / 2, 62);
-        c.font = `700 22px ${FONT}`;
-        c.fillStyle = 'rgba(255,255,255,.9)';
-        c.fillText('JACKPOT', W / 2, 98);
+        c.strokeStyle = 'rgba(0,0,0,.65)';
+        c.lineWidth = 8;
+        c.lineJoin = 'round';
+        c.font = `900 44px ${FONT}`;
+        c.strokeText(JACKPOTS[jackpot].label.toUpperCase(), W / 2, 70);
+        c.fillText(JACKPOTS[jackpot].label.toUpperCase(), W / 2, 70);
+        c.font = `800 28px ${FONT}`;
+        c.strokeText('JACKPOT', W / 2, 114);
+        c.fillText('JACKPOT', W / 2, 114);
       }
     }
-    c.fillStyle = '#1b1710';
-    const icon = (draw: () => void) => {
-      c.save();
-      draw();
-      c.restore();
-    };
+    c.fillStyle = INK;
     if (corner) {
       const label: Record<string, [string, string]> = {
-        go: ['GO', 'Collect 5× and a multiplier'],
-        jail: ['JAIL', 'Just visiting'],
-        parking: ['FREE PARKING', 'Collect the pot'],
-        gotojail: ['GO TO JAIL', 'No penalty'],
+        go: ['GO', 'COLLECT 5× AND A MULTIPLIER'],
+        jail: ['JAIL', 'JUST VISITING'],
+        parking: ['FREE PARKING', 'COLLECT THE POT'],
+        gotojail: ['GO TO JAIL', 'NO PENALTY'],
       };
       const [big, small] = label[sq.kind];
-      c.fillStyle = sq.kind === 'go' ? '#a31226' : sq.kind === 'gotojail' ? '#1b3a8a' : '#1b1710';
-      c.font = `900 ${big.length > 6 ? 62 : 150}px ${FONT}`;
-      const lines = wrapText(c, big, W - 60);
-      lines.forEach((l, k) => c.fillText(l, W / 2, 190 + k * (big.length > 6 ? 66 : 0) + (big.length > 6 ? 0 : 20)));
-      c.font = `600 28px ${FONT}`;
-      c.fillStyle = '#3a2f12';
-      c.fillText(small, W / 2, H - 70);
-      c.fillStyle = sq.kind === 'go' ? '#a31226' : '#1b1710';
-      c.beginPath();
+      const long = big.length > 6;
+      c.fillStyle = sq.kind === 'go' ? '#c1121f' : INK;
+      c.font = `900 ${long ? 70 : 170}px ${FONT}`;
+      const lines = wrapText(c, big, W - 70);
+      const base = long ? 120 : 190;
+      lines.forEach((l, k) => c.fillText(l, W / 2, base + k * 76));
+      c.font = `800 26px ${FONT}`;
+      c.fillStyle = INK;
+      c.fillText(small, W / 2, H - 38);
+      c.lineJoin = 'round';
       if (sq.kind === 'go') {
-        c.moveTo(70, H - 150);
-        c.lineTo(250, H - 150);
-        c.lineTo(250, H - 190);
-        c.lineTo(340, H - 120);
-        c.lineTo(250, H - 50);
-        c.lineTo(250, H - 90);
-        c.lineTo(70, H - 90);
+        c.fillStyle = '#c1121f';
+        c.beginPath();
+        c.moveTo(70, H - 200);
+        c.lineTo(300, H - 200);
+        c.lineTo(300, H - 250);
+        c.lineTo(440, H - 165);
+        c.lineTo(300, H - 80);
+        c.lineTo(300, H - 130);
+        c.lineTo(70, H - 130);
         c.closePath();
         c.fill();
+        c.strokeStyle = INK;
+        c.lineWidth = 5;
+        c.stroke();
       } else if (sq.kind === 'jail') {
-        c.strokeStyle = '#1b1710';
+        c.fillStyle = '#f08a24';
+        c.fillRect(150, 230, 210, 170);
+        c.strokeStyle = INK;
         c.lineWidth = 8;
-        for (let k = 0; k < 6; k++) {
+        c.strokeRect(150, 230, 210, 170);
+        for (let k = 1; k < 5; k++) {
           c.beginPath();
-          c.moveTo(150 + k * 42, 250);
+          c.moveTo(150 + k * 42, 230);
           c.lineTo(150 + k * 42, 400);
           c.stroke();
         }
-        c.strokeRect(138, 250, 230, 150);
       } else if (sq.kind === 'parking') {
-        c.arc(W / 2, 330, 80, 0, 6.28);
-        c.lineWidth = 10;
-        c.strokeStyle = '#a31226';
-        c.stroke();
-        c.fillStyle = '#a31226';
-        c.font = `900 110px ${FONT}`;
-        c.fillText('P', W / 2, 368);
-      } else {
-        c.strokeStyle = '#1b3a8a';
+        c.beginPath();
+        c.arc(W / 2, 340, 78, 0, 6.28);
+        c.fillStyle = '#fff';
+        c.fill();
         c.lineWidth = 12;
+        c.strokeStyle = '#c1121f';
+        c.stroke();
+        c.fillStyle = '#c1121f';
+        c.font = `900 110px ${FONT}`;
+        c.fillText('P', W / 2, 378);
+      } else {
+        c.strokeStyle = '#1b4aa8';
+        c.lineWidth = 14;
         c.beginPath();
-        c.arc(W / 2 - 40, 340, 50, 0, 6.28);
+        c.arc(W / 2 - 46, 350, 52, 0, 6.28);
         c.stroke();
         c.beginPath();
-        c.arc(W / 2 + 40, 340, 50, 0, 6.28);
+        c.arc(W / 2 + 46, 350, 52, 0, 6.28);
         c.stroke();
       }
       return;
     }
-    const nameSize = sq.kind === 'property' ? 30 : 32;
-    c.font = `700 ${nameSize}px ${FONT}`;
-    const lines = wrapText(c, sq.name.toUpperCase(), W - 36);
-    const top = grp ? y + 34 : 70;
+    let nameSize = 40;
+    const upper = sq.name.toUpperCase();
+    const longest = Math.max(...upper.split(' ').map((w) => w.length));
+    if (longest > 9) nameSize = Math.floor(40 * 9.5 / longest);
+    c.font = `800 ${nameSize}px ${FONT}`;
+    const lines = wrapText(c, upper, W - 30);
+    const top = grp ? y + 46 : 62;
     lines.forEach((l, k) => c.fillText(l, W / 2, top + k * (nameSize + 4)));
-    const cy = grp ? 380 : 330;
+    const cy = grp ? 400 : 340;
     if (sq.kind === 'rail') {
-      icon(() => {
-        c.fillStyle = '#1b1710';
-        c.fillRect(70, cy - 44, 120, 56);
-        c.fillRect(150, cy - 80, 40, 36);
-        c.fillRect(190, cy - 30, 70, 42);
-        c.fillRect(100, cy - 70, 24, 26);
-        [100, 150, 210].forEach((x) => {
-          c.beginPath();
-          c.arc(x, cy + 20, 18, 0, 6.28);
-          c.fill();
-        });
-        c.fillStyle = '#e8c25a';
-        [100, 150, 210].forEach((x) => {
-          c.beginPath();
-          c.arc(x, cy + 20, 7, 0, 6.28);
-          c.fill();
-        });
+      c.fillStyle = INK;
+      c.fillRect(66, cy - 52, 130, 62);
+      c.fillRect(150, cy - 92, 46, 42);
+      c.fillRect(196, cy - 34, 76, 46);
+      c.fillRect(96, cy - 80, 28, 30);
+      [100, 150, 220].forEach((x) => {
+        c.beginPath();
+        c.arc(x, cy + 24, 20, 0, 6.28);
+        c.fill();
+      });
+      c.fillStyle = '#e9c24a';
+      [100, 150, 220].forEach((x) => {
+        c.beginPath();
+        c.arc(x, cy + 24, 8, 0, 6.28);
+        c.fill();
       });
     } else if (sq.kind === 'utility') {
-      icon(() => {
-        c.fillStyle = sq.index === 12 ? '#e8b020' : '#2a7ac8';
-        c.beginPath();
-        c.arc(W / 2, cy - 10, 50, 0, 6.28);
-        c.fill();
-        c.fillStyle = '#1b1710';
-        c.fillRect(W / 2 - 22, cy + 36, 44, 30);
-        c.fillStyle = '#fff';
-        c.globalAlpha = 0.5;
-        c.beginPath();
-        c.arc(W / 2 - 16, cy - 28, 14, 0, 6.28);
-        c.fill();
-      });
+      c.fillStyle = sq.index === 12 ? '#f0b323' : '#2a7ac8';
+      c.beginPath();
+      c.arc(W / 2, cy - 10, 56, 0, 6.28);
+      c.fill();
+      c.strokeStyle = INK;
+      c.lineWidth = 6;
+      c.stroke();
+      c.fillStyle = INK;
+      c.fillRect(W / 2 - 24, cy + 42, 48, 32);
+      c.fillStyle = 'rgba(255,255,255,.6)';
+      c.beginPath();
+      c.arc(W / 2 - 18, cy - 30, 15, 0, 6.28);
+      c.fill();
     } else if (sq.kind === 'chance') {
-      c.fillStyle = '#e8812b';
-      c.font = `900 230px ${FONT}`;
-      c.fillText('?', W / 2, cy + 90);
+      c.fillStyle = '#f08a24';
+      c.strokeStyle = INK;
+      c.lineWidth = 10;
+      c.lineJoin = 'round';
+      c.font = `900 250px ${FONT}`;
+      c.strokeText('?', W / 2, cy + 100);
+      c.fillText('?', W / 2, cy + 100);
     } else if (sq.kind === 'chest') {
-      icon(() => {
-        c.fillStyle = '#1f3f9a';
-        c.fillRect(60, cy - 40, W - 120, 90);
-        c.fillStyle = '#e8c25a';
-        c.fillRect(60, cy - 10, W - 120, 14);
-        c.fillRect(W / 2 - 14, cy - 28, 28, 40);
-        c.beginPath();
-        c.moveTo(60, cy - 40);
-        c.quadraticCurveTo(W / 2, cy - 110, W - 60, cy - 40);
-        c.fill();
-      });
+      c.fillStyle = '#2f6fd0';
+      c.strokeStyle = INK;
+      c.lineWidth = 7;
+      c.beginPath();
+      c.moveTo(56, cy - 36);
+      c.quadraticCurveTo(W / 2, cy - 120, W - 56, cy - 36);
+      c.lineTo(W - 56, cy + 56);
+      c.lineTo(56, cy + 56);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.fillStyle = '#e9c24a';
+      c.fillRect(56, cy - 8, W - 112, 16);
+      c.fillRect(W / 2 - 16, cy - 30, 32, 46);
+      c.strokeRect(W / 2 - 16, cy - 30, 32, 46);
     } else if (sq.kind === 'tax') {
-      c.fillStyle = '#7a1a26';
-      c.font = `900 150px ${FONT}`;
+      c.fillStyle = '#c1121f';
+      c.font = `900 170px ${FONT}`;
       c.fillText('£', W / 2, cy + 60);
     } else if (grp) {
-      c.font = `600 26px ${FONT}`;
-      c.fillStyle = '#3a2f12';
-      c.fillText(`REWARD  ×${grp.base}`, W / 2, H - 70);
-      c.fillStyle = '#7a6a30';
-      c.font = `600 21px ${FONT}`;
-      c.fillText('Houses build to a hotel', W / 2, H - 36);
+      c.fillStyle = INK;
+      c.font = `800 30px ${FONT}`;
+      c.fillText(`REWARD ×${grp.base}`, W / 2, H - 62);
+      c.font = `700 19px ${FONT}`;
+      c.fillText('HOUSES BUILD TO A HOTEL', W / 2, H - 28);
     }
     if (sq.kind === 'rail') {
-      c.font = `600 24px ${FONT}`;
-      c.fillStyle = '#3a2f12';
-      c.fillText('REWARD × stations owned', W / 2, H - 40);
+      c.fillStyle = INK;
+      c.font = `800 26px ${FONT}`;
+      c.fillText('REWARD × STATIONS', W / 2, H - 52);
+      c.fillText('OWNED', W / 2, H - 22);
     }
   }, aniso);
+  return tex;
 }
 
 function centreTex(aniso: number): CanvasTexture {
   const S = 1024;
   return canvasTex(S, S, (c) => {
-    const g = c.createRadialGradient(S / 2, S / 2, 40, S / 2, S / 2, S * 0.7);
-    g.addColorStop(0, '#12684a');
-    g.addColorStop(0.6, '#0a3a2a');
-    g.addColorStop(1, '#04180f');
-    c.fillStyle = g;
+    c.fillStyle = PAPER;
     c.fillRect(0, 0, S, S);
-    c.strokeStyle = 'rgba(232,194,90,.55)';
-    for (let r = 120; r < 520; r += 60) {
-      c.lineWidth = r % 120 === 0 ? 4 : 1.5;
+    const vg = c.createRadialGradient(S / 2, S / 2, 200, S / 2, S / 2, S * 0.75);
+    vg.addColorStop(0, 'rgba(255,255,255,.25)');
+    vg.addColorStop(1, 'rgba(0,60,30,.18)');
+    c.fillStyle = vg;
+    c.fillRect(0, 0, S, S);
+    c.strokeStyle = INK;
+    c.lineWidth = 8;
+    c.strokeRect(4, 4, S - 8, S - 8);
+    const slot = (x: number, y: number, rot: number, fill: string, label: string[]) => {
+      c.save();
+      c.translate(x, y);
+      c.rotate(-rot);
+      c.fillStyle = fill;
+      c.strokeStyle = INK;
+      c.lineWidth = 6;
       c.beginPath();
-      c.arc(S / 2, S / 2, r, 0, 6.28);
+      c.roundRect(-150, -96, 300, 192, 12);
+      c.fill();
       c.stroke();
-    }
-    c.lineWidth = 2;
-    for (let k = 0; k < 48; k++) {
-      const a = (k / 48) * 6.28;
-      c.beginPath();
-      c.moveTo(S / 2 + Math.cos(a) * 130, S / 2 + Math.sin(a) * 130);
-      c.lineTo(S / 2 + Math.cos(a) * 500, S / 2 + Math.sin(a) * 500);
-      c.strokeStyle = 'rgba(232,194,90,.14)';
-      c.stroke();
-    }
+      c.fillStyle = 'rgba(255,255,255,.55)';
+      c.font = `900 34px ${FONT}`;
+      c.textAlign = 'center';
+      label.forEach((l, k) => c.fillText(l, 0, -10 + k * 40));
+      c.restore();
+    };
+    slot(S / 2 - 3.5 * 94.8, S / 2 - 3.9 * 94.8, 0.5, '#f08a24', ['CHANCE']);
+    slot(S / 2 + 3.5 * 94.8, S / 2 + 3.9 * 94.8, 0.5 + Math.PI, '#5fb0e8', ['COMMUNITY', 'CHEST']);
+    // Diagonal banner
+    c.save();
+    c.translate(S / 2, S / 2);
+    c.rotate(-Math.PI / 4);
+    c.fillStyle = '#c1121f';
+    c.strokeStyle = INK;
+    c.lineWidth = 10;
+    c.fillRect(-520, -112, 1040, 224);
+    c.strokeRect(-520, -112, 1040, 224);
+    c.fillStyle = 'rgba(255,255,255,.14)';
+    c.fillRect(-520, -112, 1040, 70);
     c.textAlign = 'center';
-    c.fillStyle = '#000';
-    c.font = `900 120px ${FONT}`;
-    c.fillText('GRAND', S / 2 + 4, S / 2 - 24);
-    c.fillText('TOUR', S / 2 + 4, S / 2 + 104);
-    const gg = c.createLinearGradient(0, S / 2 - 120, 0, S / 2 + 110);
-    gg.addColorStop(0, '#fff3b0');
-    gg.addColorStop(0.5, '#e8b83a');
-    gg.addColorStop(1, '#8a5a08');
-    c.fillStyle = gg;
-    c.fillText('GRAND', S / 2, S / 2 - 28);
-    c.fillText('TOUR', S / 2, S / 2 + 100);
-    c.font = `700 34px ${FONT}`;
-    c.fillStyle = '#e8d9a0';
-    c.fillText('M A Y F A I R   ·   P A R K   L A N E', S / 2, S / 2 - 190);
-    c.fillText('UNOFFICIAL DEMONSTRATION · FICTIONAL CREDITS', S / 2, S / 2 + 220);
+    c.textBaseline = 'middle';
+    c.font = `900 124px ${FONT}`;
+    c.lineJoin = 'round';
+    c.lineWidth = 16;
+    c.strokeStyle = INK;
+    c.strokeText('GRAND TOUR', 0, 6);
+    c.fillStyle = '#fff';
+    c.fillText('GRAND TOUR', 0, 6);
+    c.restore();
+    c.textAlign = 'center';
+    c.fillStyle = INK;
+    c.font = `800 30px ${FONT}`;
+    c.save();
+    c.translate(S / 2, S / 2);
+    c.rotate(-Math.PI / 4);
+    c.fillText('MAYFAIR  ·  PARK LANE', 0, -150);
+    c.font = `700 24px ${FONT}`;
+    c.fillText('UNOFFICIAL DEMONSTRATION · FICTIONAL CREDITS', 0, 168);
+    c.restore();
   }, aniso);
 }
 
@@ -431,17 +471,22 @@ export class BoardScene {
     this.canvas = document.createElement('canvas');
     this.canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
     layer.appendChild(this.canvas);
+    try {
+      await Promise.all([document.fonts.load(`900 40px ${FONT}`), document.fonts.load(`700 40px ${FONT}`), document.fonts.load(`800 40px ${FONT}`)]);
+    } catch {
+      /* fall back to the system serif */
+    }
     const high = perfLevel() >= 2;
     this.renderer = new WebGLRenderer({ canvas: this.canvas, antialias: high, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, high ? 2 : 1.25));
     this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 1.05;
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFSoftShadowMap;
     const pm = new PMREMGenerator(this.renderer);
     this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.55;
+    this.scene.environmentIntensity = 0.7;
     this.build(high);
     this.resize();
     this.ro = new ResizeObserver(() => this.resize());
@@ -466,16 +511,16 @@ export class BoardScene {
     const s = this.scene;
     s.background = canvasTex(8, 512, (c) => {
       const g = c.createLinearGradient(0, 0, 0, 512);
-      g.addColorStop(0, '#02100c');
-      g.addColorStop(0.55, '#0a2a20');
-      g.addColorStop(1, '#2a0d14');
+      g.addColorStop(0, '#2a62b8');
+      g.addColorStop(0.5, '#173a78');
+      g.addColorStop(1, '#0a1c42');
       c.fillStyle = g;
       c.fillRect(0, 0, 8, 512);
     }, 1);
-    s.fog = new Fog(0x06180f, 26, 70);
-    s.add(new AmbientLight(0xffe9c8, 0.55));
+    s.fog = new Fog(0x0e2a5e, 30, 80);
+    s.add(new AmbientLight(0xfff3dc, 0.75));
 
-    const key = new DirectionalLight(0xffe2b0, 2.1);
+    const key = new DirectionalLight(0xfff0d0, 2.3);
     key.position.set(-8, 16, 10);
     key.castShadow = true;
     key.shadow.mapSize.set(high ? 2048 : 1024, high ? 2048 : 1024);
@@ -488,19 +533,19 @@ export class BoardScene {
     sc.far = 50;
     key.shadow.bias = -0.0004;
     s.add(key);
-    const rim = new PointLight(0x69ffc9, 40, 40, 2);
+    const rim = new PointLight(0xa8c8ff, 40, 40, 2);
     rim.position.set(10, 7, -10);
     s.add(rim);
-    const warm = new PointLight(0xffa860, 50, 40, 2);
+    const warm = new PointLight(0xffc880, 40, 40, 2);
     warm.position.set(-10, 6, 9);
     s.add(warm);
-    this.spot = new SpotLight(0xfff0c0, 90, 18, 0.6, 0.6, 1.6);
+    this.spot = new SpotLight(0xfff6d8, 60, 18, 0.6, 0.6, 1.6);
     this.spot.position.set(0, 8, 0);
     s.add(this.spot, this.spot.target);
 
     // Table and slab
     const gold = new MeshStandardMaterial({ color: 0xe0b040, metalness: 1, roughness: 0.28 });
-    const wood = new MeshStandardMaterial({ color: 0x3a160c, metalness: 0.2, roughness: 0.45 });
+    const wood = new MeshStandardMaterial({ color: 0x14110a, metalness: 0.2, roughness: 0.45 });
     const slab = new Mesh(new BoxGeometry(HALF * 2 + 0.8, 0.5, HALF * 2 + 0.8), wood);
     slab.position.y = -0.3;
     slab.receiveShadow = true;
@@ -512,24 +557,24 @@ export class BoardScene {
       m.position.set(x, -0.02, z);
       s.add(m);
     });
-    const ground = new Mesh(new CircleGeometry(60, 48), new MeshStandardMaterial({ color: 0x07140f, roughness: 0.35, metalness: 0.6 }));
+    const ground = new Mesh(new CircleGeometry(60, 48), new MeshStandardMaterial({ color: 0x14346e, roughness: 0.85, metalness: 0.05 }));
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.56;
     ground.receiveShadow = true;
     s.add(ground);
 
     // Centre
-    const centre = new Mesh(new PlaneGeometry(9.5, 9.5), new MeshBasicMaterial({ map: centreTex(aniso) }));
+    const centre = new Mesh(new PlaneGeometry(10.8, 10.8), new MeshBasicMaterial({ map: centreTex(aniso) }));
     centre.rotation.x = -Math.PI / 2;
     centre.position.y = 0.012;
     s.add(centre);
 
     // Tiles
-    const edge = new MeshStandardMaterial({ color: 0xd9c98c, roughness: 0.5, metalness: 0.2 });
+    const edge = new MeshStandardMaterial({ color: 0xb9d4be, roughness: 0.5, metalness: 0.1 });
     SQUARES.forEach((sq) => {
       const corner = sq.index % 10 === 0;
-      const tex = drawTile(sq, aniso);
-      const top = new MeshStandardMaterial({ map: tex, roughness: 0.38, metalness: 0.05 });
+      const tex = drawTile(sq, aniso, high ? 1 : 0.6);
+      const top = new MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0 });
       const mats: Material[] = [edge, edge, top, edge, edge, edge];
       const m = new Mesh(new BoxGeometry(corner ? CORNER - 0.04 : TILE - 0.04, 0.14, corner ? CORNER - 0.04 : CORNER - 0.04), mats);
       const c = tileCentre(sq.index);
@@ -542,21 +587,36 @@ export class BoardScene {
     });
 
     // Card piles
-    const pile = (x: number, z: number, rot: number, colA: string, label: string) => {
+    const pile = (x: number, z: number, rot: number, colA: string, label: string, glyph: string) => {
       const tex = canvasTex(256, 160, (c) => {
         c.fillStyle = colA;
         c.fillRect(0, 0, 256, 160);
-        c.strokeStyle = '#f6e9b8';
+        c.strokeStyle = '#14110a';
         c.lineWidth = 8;
-        c.strokeRect(10, 10, 236, 140);
-        c.fillStyle = '#fff6d8';
+        c.strokeRect(4, 4, 248, 152);
+        c.strokeStyle = '#fff';
+        c.lineWidth = 3;
+        c.strokeRect(14, 14, 228, 132);
         c.textAlign = 'center';
-        c.font = `900 30px ${FONT}`;
-        label.split('|').forEach((l, k) => c.fillText(l, 128, 70 + k * 44));
+        c.fillStyle = '#fff';
+        c.strokeStyle = '#14110a';
+        c.lineWidth = 6;
+        c.lineJoin = 'round';
+        if (glyph) {
+          c.font = `900 92px ${FONT}`;
+          c.strokeText(glyph, 128, 100);
+          c.fillText(glyph, 128, 100);
+        }
+        c.font = `900 ${glyph ? 24 : 28}px ${FONT}`;
+        label.split('|').forEach((l, k) => {
+          const yy = glyph ? 138 : 66 + k * 38;
+          c.strokeText(l, 128, yy);
+          c.fillText(l, 128, yy);
+        });
       }, aniso);
       const g = new Group();
-      for (let k = 0; k < 6; k++) {
-        const card = new Mesh(new BoxGeometry(2.3, 0.05, 1.45), new MeshStandardMaterial({ color: 0xf2e8c8, roughness: 0.6 }));
+      for (let k = 0; k < 8; k++) {
+        const card = new Mesh(new BoxGeometry(2.3, 0.05, 1.45), new MeshStandardMaterial({ color: 0xf6f0dc, roughness: 0.6 }));
         card.position.y = 0.05 + k * 0.055;
         card.rotation.y = (k % 2 ? 0.03 : -0.02) * k;
         card.castShadow = true;
@@ -564,32 +624,32 @@ export class BoardScene {
       }
       const faceMesh = new Mesh(new PlaneGeometry(2.3, 1.45), new MeshStandardMaterial({ map: tex, roughness: 0.5 }));
       faceMesh.rotation.x = -Math.PI / 2;
-      faceMesh.position.y = 0.05 + 6 * 0.055 + 0.002;
+      faceMesh.position.y = 0.05 + 8 * 0.055 + 0.002;
       g.add(faceMesh);
       g.position.set(x, 0.05, z);
       g.rotation.y = rot;
       g.scale.setScalar(0.75);
       s.add(g);
     };
-    pile(-3.5, -3.9, 0.5, '#e8812b', 'CHANCE');
-    pile(3.5, 3.9, 0.5 + Math.PI, '#1f3f9a', 'COMMUNITY|CHEST');
+    pile(-3.5, -3.9, 0.5, '#f08a24', 'CHANCE', '?');
+    pile(3.5, 3.9, 0.5 + Math.PI, '#5fb0e8', 'COMMUNITY|CHEST', '');
 
-    // Token: a gold top hat
-    const gMat = new MeshStandardMaterial({ color: 0xf2c14e, metalness: 1, roughness: 0.2, envMapIntensity: 1.6 });
+    // Token: a polished silver top hat with a red band
+    const gMat = new MeshStandardMaterial({ color: 0xb9bfca, metalness: 0.8, roughness: 0.34, envMapIntensity: 1.0 });
     const profile = [
-      new Vector2(0, 0), new Vector2(0.4, 0), new Vector2(0.43, 0.03), new Vector2(0.66, 0.05), new Vector2(0.68, 0.09),
-      new Vector2(0.64, 0.14), new Vector2(0.34, 0.17), new Vector2(0.32, 0.22), new Vector2(0.31, 0.7), new Vector2(0.34, 0.75), new Vector2(0.3, 0.8), new Vector2(0, 0.8),
+      new Vector2(0, 0), new Vector2(0.4, 0), new Vector2(0.44, 0.03), new Vector2(0.7, 0.05), new Vector2(0.72, 0.09),
+      new Vector2(0.66, 0.14), new Vector2(0.36, 0.17), new Vector2(0.34, 0.22), new Vector2(0.33, 0.72), new Vector2(0.36, 0.77), new Vector2(0.31, 0.82), new Vector2(0, 0.82),
     ];
     const hat = new Mesh(new LatheGeometry(profile, 40), gMat);
     hat.castShadow = true;
-    const band = new Mesh(new TorusGeometry(0.325, 0.045, 12, 40), new MeshStandardMaterial({ color: 0x8f1428, metalness: 0.3, roughness: 0.35 }));
+    const band = new Mesh(new TorusGeometry(0.345, 0.05, 12, 40), new MeshStandardMaterial({ color: 0xc1121f, metalness: 0.2, roughness: 0.4 }));
     band.rotation.x = Math.PI / 2;
     band.position.y = 0.3;
     this.token.add(hat, band);
-    this.token.scale.setScalar(1.15);
+    this.token.scale.setScalar(1.25);
     this.token.position.copy(tileCentre(0));
     s.add(this.token);
-    this.tokenGlow = new Mesh(new CircleGeometry(1.0, 32), new MeshBasicMaterial({ map: this.glow, transparent: true, blending: AdditiveBlending, depthWrite: false }));
+    this.tokenGlow = new Mesh(new CircleGeometry(1.0, 32), new MeshBasicMaterial({ map: this.glow, transparent: true, opacity: 0.45, blending: AdditiveBlending, depthWrite: false }));
     this.tokenGlow.rotation.x = -Math.PI / 2;
     s.add(this.tokenGlow);
 
@@ -603,12 +663,12 @@ export class BoardScene {
       s.add(d);
     }
 
-    // Floating dust
+    // A few soft motes of light
     this.dust = new Group();
-    for (let i = 0; i < (high ? 70 : 24); i++) {
-      const m = new Mesh(new CircleGeometry(0.05 + Math.random() * 0.07, 6), new MeshBasicMaterial({ color: 0xffe28a, transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false }));
+    for (let i = 0; i < (high ? 26 : 8); i++) {
+      const m = new Mesh(new CircleGeometry(0.035 + Math.random() * 0.035, 12), new MeshBasicMaterial({ color: 0xfff0b8, transparent: true, opacity: 0.22, blending: AdditiveBlending, depthWrite: false }));
       m.position.set((Math.random() - 0.5) * 24, Math.random() * 9 + 0.5, (Math.random() - 0.5) * 24);
-      m.userData.sp = 0.1 + Math.random() * 0.3;
+      m.userData.sp = 0.1 + Math.random() * 0.2;
       m.userData.ph = Math.random() * 6.28;
       this.dust.add(m);
     }
@@ -677,7 +737,7 @@ export class BoardScene {
     gsap.fromTo(layer, { opacity: 0 }, { opacity: 1, duration: 1.1, ease: 'power2.out' });
     await tween(this.camOffset, { x: 0, y: 15, z: 14, duration: 2.2, ease: 'power2.inOut' });
     this.followToken = true;
-    await tween(this.camOffset, { x: 0, y: 8.5, z: 9.5, duration: 1.3, ease: 'power2.inOut' });
+    await tween(this.camOffset, { x: 0, y: 9.5, z: 9, duration: 1.3, ease: 'power2.inOut' });
   }
 
   async exit(): Promise<void> {
@@ -723,26 +783,27 @@ export class BoardScene {
     }
     while (g.children.length) g.remove(g.children[0]);
     if (level <= 0) return g;
-    const greenM = new MeshStandardMaterial({ color: 0x1f9a5a, roughness: 0.4, metalness: 0.2 });
-    const roofM = new MeshStandardMaterial({ color: 0x0c5a36, roughness: 0.5 });
-    const redM = new MeshStandardMaterial({ color: 0xc4262e, roughness: 0.35, metalness: 0.25 });
-    const goldM = new MeshStandardMaterial({ color: 0xe8b83a, metalness: 1, roughness: 0.25 });
+    const greenM = new MeshStandardMaterial({ color: 0x1fa64f, roughness: 0.4, metalness: 0.1 });
+    const redM = new MeshStandardMaterial({ color: 0xd3202c, roughness: 0.35, metalness: 0.1 });
+    const goldM = new MeshStandardMaterial({ color: 0xe8b83a, metalness: 0.9, roughness: 0.3 });
     if (level >= 5) {
-      const body = new Mesh(new BoxGeometry(0.9, 0.5, 0.36), redM);
-      body.position.set(0, 0.25, -0.76);
-      const roof = new Mesh(new BoxGeometry(0.98, 0.07, 0.42), goldM);
-      roof.position.set(0, 0.54, -0.76);
+      const body = new Mesh(new RoundedBoxGeometry(0.95, 0.42, 0.34, 2, 0.04), redM);
+      body.position.set(0, 0.21, -0.78);
+      const roof = new Mesh(new BoxGeometry(1.02, 0.06, 0.4), goldM);
+      roof.position.set(0, 0.45, -0.78);
       body.castShadow = true;
       g.add(body, roof);
     } else {
       for (let h = 0; h < level; h++) {
         const x = -0.42 + h * 0.28;
-        const body = new Mesh(new BoxGeometry(0.2, 0.17, 0.2), greenM);
-        body.position.set(x, 0.085, -0.76);
-        const roof = new Mesh(new ConeGeometry(0.17, 0.12, 4), roofM);
+        const body = new Mesh(new BoxGeometry(0.22, 0.2, 0.26), greenM);
+        body.position.set(x, 0.1, -0.78);
+        const roof = new Mesh(new CylinderGeometry(0.0, 0.2, 0.14, 4), greenM);
         roof.rotation.y = Math.PI / 4;
-        roof.position.set(x, 0.23, -0.76);
+        roof.scale.set(1.05, 1, 1.05);
+        roof.position.set(x, 0.27, -0.78);
         body.castShadow = true;
+        roof.castShadow = true;
         g.add(body, roof);
       }
     }
@@ -764,7 +825,7 @@ export class BoardScene {
     grp.scale.setScalar(0.001);
     this.scene.add(grp);
     this.flags.set(sq, grp);
-    gsap.to(grp.scale, { x: 1, y: 1, z: 1, duration: 0.6, ease: 'back.out(2.2)' });
+    gsap.to(grp.scale, { x: 1.7, y: 1.7, z: 1.7, duration: 0.6, ease: 'back.out(2.2)' });
   }
 
   private float(text: string, at: Vector3, colour?: string) {
@@ -890,7 +951,7 @@ export class BoardScene {
         case 'roll': {
           rollNo++;
           h.hud({ banner: null, sub: `Roll ${rollNo} of ${res.rollsAwarded}`, canRoll: false });
-          await this.cam([0, 9, 9.5], 0.6, new Vector3(0, 0, 0));
+          await this.cam([0, 18, 13.5], 0.6, new Vector3(0, 0, 0));
           h.hud({ banner: 'ROLL THE DICE', sub: null });
           await h.waitRoll();
           h.hud({ banner: null });
