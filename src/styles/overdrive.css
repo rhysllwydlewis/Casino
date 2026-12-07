@@ -1,0 +1,198 @@
+/* =====================================================================================================
+   OVERDRIVE. Everything here applies only when the mode is on (.od-on / .od) or on the Power Grid screen.
+   Palette: midnight navy, electric blue, violet, magenta, white-hot, gold edging, a little red.
+   ===================================================================================================== */
+:root {
+  --od-blue: #5fa8ff;
+  --od-violet: #8a5bff;
+  --od-magenta: #ff3fd0;
+  --od-navy: #060b2e;
+  --od-glow: 0 0 14px rgba(95, 168, 255, .65), 0 0 32px rgba(138, 91, 255, .35);
+}
+@property --od-a { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+
+/* ------------------------------------------------------------------ the switch */
+.od-switch { position: relative; flex: none; width: clamp(96px, 13vh, 128px); aspect-ratio: 360 / 140; border-radius: 40px; transition: transform .12s, filter .25s, opacity .25s; }
+.od-switch img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transition: opacity .35s ease, transform .35s cubic-bezier(.2, 1.3, .4, 1); pointer-events: none; }
+.od-switch .od-sw-on { opacity: 0; transform: scale(.94); }
+.od-switch.on .od-sw-on { opacity: 1; transform: none; }
+.od-switch.on .od-sw-off { opacity: 0; }
+.od-switch.on { filter: drop-shadow(0 0 10px rgba(95, 168, 255, .75)); }
+.od-switch:hover:not(.locked) { filter: brightness(1.15) drop-shadow(0 0 8px rgba(95, 168, 255, .5)); }
+.od-switch:active:not(.locked) { transform: scale(.95); }
+.od-switch.locked { opacity: .55; cursor: not-allowed; }
+.od-switch.on.locked { opacity: .8; }
+
+/* The switch sits above the Quick button in landscape so the readouts keep their width. In portrait it is a row. */
+.act-side { display: contents; }
+@media (orientation: landscape) {
+  .act-side { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+  .act-side .od-switch { width: clamp(78px, 10.5vh, 112px); }
+  .act-side .turbo { flex-direction: row; gap: 6px; min-width: 0; width: 100%; padding: 4px 8px; }
+  /* The switch needs a little room, so the readouts give back some padding to keep every figure whole. */
+  .ro, .stake-val { padding-left: 6px; padding-right: 6px; }
+}
+@media (orientation: landscape) and (max-width: 760px) {
+  .ro > span:last-child, .ro > b, .stake-val b { font-size: 14px; }
+}
+@media (max-width: 340px) {
+  .ro > span:last-child, .ro > b, .stake-val b { font-size: 14px; }
+}
+
+/* ------------------------------------------------------------------ stake strip */
+.od-strip { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 10px; margin: 0 0 0 auto; padding: 2px 12px; border-radius: 999px; background: linear-gradient(180deg, rgba(10, 20, 70, .9), rgba(5, 8, 36, .95)); border: 1px solid rgba(95, 168, 255, .7); box-shadow: 0 0 12px rgba(95, 168, 255, .3), inset 0 0 10px rgba(138, 91, 255, .25); font-family: var(--serif); }
+.od-strip span { display: inline-flex; align-items: baseline; gap: 6px; }
+.od-strip i { font-style: normal; font-size: 10px; letter-spacing: .16em; color: #9fc4ff; }
+.od-strip b { font-size: clamp(14px, 2.2vh, 19px); color: #fff; letter-spacing: .04em; }
+.od-strip .od b { color: #8fd0ff; text-shadow: 0 0 8px rgba(95, 168, 255, .8); }
+.od-strip .tot b { color: var(--gold-1); }
+.od-strip em { font-style: normal; font-weight: 900; color: #7e9ad8; }
+.od-strip small { flex-basis: 100%; line-height: 1.1; text-align: center; font-family: var(--body); font-weight: 700; font-size: 13px; color: #ffb4b4; }
+.od-strip.short { border-color: #ff8a8a; box-shadow: 0 0 12px rgba(255, 120, 120, .45), inset 0 0 10px rgba(255, 90, 90, .25); }
+.od-strip.short .tot b { color: #ffb4b4; text-decoration: line-through; text-decoration-thickness: 1px; }
+.od-strip.short .tot i::after { content: ' · NOT ENOUGH CREDIT'; color: #ffb4b4; }
+
+/* ------------------------------------------------------------------ charge bar above the reels */
+.od-status { position: relative; z-index: 3; flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: clamp(6px, 1.2vw, 14px); width: min(1080px, 96vw); padding: 2px 14px; border-radius: 12px; background: linear-gradient(180deg, rgba(8, 14, 60, .85), rgba(4, 6, 30, .9)); border: 1px solid rgba(95, 168, 255, .6); box-shadow: 0 0 14px rgba(95, 168, 255, .3); animation: od-rise .45s both; }
+.od-lamps { display: flex; gap: 4px; }
+.od-lamps img { width: clamp(22px, 3.6vh, 34px); height: auto; display: block; transition: transform .4s cubic-bezier(.2, 1.6, .4, 1), filter .4s; }
+.od-lamps img.lit { transform: scale(1.12); filter: drop-shadow(0 0 7px rgba(120, 190, 255, .95)); }
+.od-count { font-family: var(--serif); font-weight: 900; font-size: clamp(18px, 3vh, 28px); color: #fff; text-shadow: 0 0 10px rgba(95, 168, 255, .8); min-width: 2.6em; text-align: center; }
+.od-count small { font-size: .6em; color: #9fc4ff; }
+.od-note { font-size: clamp(12px, 1.9vh, 16px); font-weight: 700; color: #cfe0ff; line-height: 1.15; }
+.od-note strong { font-family: var(--serif); color: var(--gold-1); letter-spacing: .08em; }
+.od-status.full { border-color: var(--gold-2); box-shadow: 0 0 20px rgba(255, 215, 90, .5); }
+@keyframes od-rise { from { opacity: 0; transform: translateY(-6px) } }
+
+/* ------------------------------------------------------------------ the transformed cabinet */
+.title { position: relative; }
+.cabinet.od .title .logo { opacity: 0; }
+.title .logo { transition: opacity .5s; }
+.od-logo { position: absolute; inset: 0; margin: auto; height: 100%; width: auto; max-width: 100%; filter: drop-shadow(0 0 12px rgba(95, 168, 255, .8)); animation: od-rise .6s both; pointer-events: none; }
+.env::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .8s; background: linear-gradient(180deg, #1c2cff, #5a1fd0 70%, #2a0a70); mix-blend-mode: color; }
+.env::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .8s; background: radial-gradient(70% 60% at 50% 42%, rgba(80, 120, 255, .28), transparent 70%), linear-gradient(180deg, rgba(4, 8, 50, .45), rgba(16, 0, 44, .35)); }
+.app.od-on .env { filter: saturate(1.1) brightness(.85); }
+.app.od-on .env::after { opacity: .8; }
+.app.od-on .env::before { opacity: 1; }
+.app.od-on .panel { border-top-color: var(--od-blue); background: linear-gradient(180deg, rgba(4, 8, 40, 0), rgba(4, 8, 44, .9) 22%, #030620); }
+.app.od-on .panel::before { background: linear-gradient(90deg, #2b4bd0, #bfe0ff, var(--od-violet), #bfe0ff, #2b4bd0); }
+.cabinet.od .frame { background: linear-gradient(145deg, #fff3b0, #e8b83a 14%, #2a3fc0 30%, #0a1250 50%, #2a3fc0 70%, #e8b83a 86%, #fff3b0); box-shadow: 0 18px 50px rgba(0, 0, 0, .75), 0 0 0 2px #1a1860, 0 0 26px rgba(95, 168, 255, .65), 0 0 60px rgba(138, 91, 255, .35), inset 0 0 0 2px rgba(255, 255, 255, .45); }
+.cabinet.od .frame::before { border-color: #0a0d44; box-shadow: 0 0 0 1px rgba(160, 200, 255, .7), 0 0 12px rgba(95, 168, 255, .6); }
+.cabinet.od .marquee { background: radial-gradient(circle at 50% 50%, #ffffff 0 28%, #8fd0ff 30% 46%, transparent 50%) 0 0 / 22px 100% repeat-x; filter: drop-shadow(0 0 4px #5fa8ff); }
+/* energy that travels round the frame */
+.od-edge { position: absolute; inset: 0; border-radius: 22px; pointer-events: none; z-index: 5; padding: 3px; background: conic-gradient(from var(--od-a), transparent 0 62%, rgba(95, 168, 255, .9) 78%, #fff 88%, rgba(255, 63, 208, .9) 94%, transparent 100%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: od-travel 5s linear infinite; filter: drop-shadow(0 0 6px #5fa8ff); }
+@keyframes od-travel { to { --od-a: 360deg } }
+.od-edge .c { position: absolute; width: clamp(34px, 6vh, 64px); aspect-ratio: 1; background: url('../assets/overdrive/cabinet-corner.svg') center / contain no-repeat; }
+.od-edge .tl { left: -6px; top: -6px; }
+.od-edge .tr { right: -6px; top: -6px; transform: scaleX(-1); }
+.od-edge .bl { left: -6px; bottom: -6px; transform: scaleY(-1); }
+.od-edge .br { right: -6px; bottom: -6px; transform: scale(-1, -1); }
+/* illuminated dividers between the reels (the gaps show this through) */
+.cabinet.od .reel-bg { background: linear-gradient(180deg, #2b6bff, #8a4bff 50%, #2b6bff); box-shadow: 0 0 14px rgba(95, 168, 255, .7); }
+.cabinet.od .reel-well { background: radial-gradient(90% 90% at 50% 40%, #12246a, #040820); }
+.cabinet.od .jp { border-color: #7ab8ff; box-shadow: 0 4px 14px rgba(0, 0, 0, .5), 0 0 14px rgba(95, 168, 255, .45), inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -10px 20px rgba(0, 0, 0, .35); }
+.cabinet.od .jp-mini { --c2: #3b3a8c; --c3: #14123a; }
+.cabinet.od .jp-minor { --c2: #1f6a9a; --c3: #082a44; }
+.cabinet.od .jp-major { --c2: #4a3fd0; --c3: #130d52; }
+.cabinet.od .jp-grand { --c1: #fff3b0; --c2: #8a2bd0; --c3: #26064a; }
+.app.od-on .spin-ring { background: conic-gradient(from 20deg, #fff, #5fa8ff, #8a5bff, #fff, #5fa8ff, #fff); }
+.app.od-on .spin.idle .spin-core { background: radial-gradient(circle at 35% 25%, #6aa8ff, #2b3fd0 55%, #120a56); }
+.app.od-on .spin.spinning .spin-core { background: radial-gradient(circle at 35% 25%, #d94a9a, #7a1b7f 55%, #3a0848); }
+.app.od-on .spin-core em { color: #fff; }
+
+/* ------------------------------------------------------------------ Power Grid screen */
+#grid-layer { position: fixed; inset: 0; z-index: 24; display: none; pointer-events: none; background: radial-gradient(120% 100% at 50% 20%, #12206a, #040720 70%); }
+.gridhud { position: fixed; inset: 0; z-index: 26; pointer-events: none; display: flex; flex-direction: column; padding: max(var(--safe-t), 10px) 12px calc(14px + var(--safe-b)); }
+.gh-top { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-width: 900px; width: 100%; margin: 0 auto; }
+.gh-stat { text-align: center; border: 2px solid var(--gold-3); border-radius: 10px; padding: 4px 6px; background: linear-gradient(180deg, rgba(14, 24, 90, .92), rgba(4, 6, 36, .94)); box-shadow: 0 3px 10px rgba(0, 0, 0, .6), 0 0 12px rgba(95, 168, 255, .25); min-width: 0; }
+.gh-stat span { display: block; font-family: var(--serif); font-size: clamp(8px, 1.3vh, 11px); letter-spacing: .12em; color: var(--gold-2); }
+.gh-stat b { display: block; font-family: var(--serif); font-weight: 900; font-size: clamp(15px, 2.6vh, 26px); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: pop .5s cubic-bezier(.2, 1.6, .4, 1); }
+.gh-stat.total b { color: var(--gold-1); animation: none; text-shadow: 0 0 12px rgba(255, 215, 90, .5); }
+.gh-preview { align-self: center; margin-top: 6px; font-family: var(--serif); font-weight: 900; font-size: 11px; letter-spacing: .16em; padding: 3px 12px; border-radius: 12px; background: #c4262e; color: #fff; border: 2px solid #fff3b0; }
+.gh-banner { align-self: center; margin-top: 8px; text-align: center; padding: 6px 26px; border-radius: 14px; background: linear-gradient(180deg, rgba(14, 24, 90, .94), rgba(4, 6, 36, .94)); border: 2px solid var(--gold-2); box-shadow: 0 6px 24px rgba(0, 0, 0, .7), 0 0 24px rgba(95, 168, 255, .4); font-family: var(--serif); font-weight: 900; letter-spacing: .14em; font-size: clamp(16px, 3vh, 28px); color: var(--gold-1); animation: banner2 .45s both; max-width: 92vw; }
+.gh-bottom { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; margin-top: auto; gap: 10px; }
+.gh-bottom .charge-btn { grid-column: 2; }
+.charge-btn { pointer-events: auto; width: clamp(190px, 36vh, 330px); aspect-ratio: 420 / 120; position: relative; transition: opacity .3s, transform .12s, filter .3s; }
+.charge-btn img { width: 100%; height: 100%; display: block; pointer-events: none; }
+.charge-btn.ready { filter: drop-shadow(0 0 14px rgba(95, 168, 255, .8)); animation: od-breathe 2.2s ease-in-out infinite; }
+.charge-btn:active:not(:disabled) { transform: scale(.95); }
+.charge-btn:disabled { opacity: .7; }
+@keyframes od-breathe { 50% { transform: scale(1.04) } }
+.gridhud .th-side { pointer-events: auto; }
+.gridhud.stage-intro .charge-btn { visibility: hidden; }
+
+/* ------------------------------------------------------------------ Power Grid overlays */
+.overlay.ov-grid { background: radial-gradient(ellipse at center, rgba(20, 30, 120, .6), rgba(2, 3, 20, .93)); }
+.ov-grid .grid-card { position: relative; text-align: center; padding: clamp(16px, 3vh, 30px) clamp(16px, 4vw, 48px); min-width: min(560px, 92vw); max-width: 780px; border-radius: 18px; background: linear-gradient(180deg, #101c6a, #070d3a 55%, #03051c); border: 3px solid var(--gold-2); box-shadow: 0 0 0 2px #1a1860, 0 0 0 6px rgba(95, 168, 255, .4), 0 0 50px rgba(95, 168, 255, .35), 0 24px 70px rgba(0, 0, 0, .85), inset 0 0 40px rgba(0, 0, 0, .5); color: var(--ivory); }
+.grid-card .grid-title { width: min(100%, 620px); height: auto; display: block; margin: 0 auto 6px; }
+.grid-card .grid-head { width: min(100%, 520px); height: auto; display: block; margin: 0 auto; }
+.grid-card .eyebrow { font-family: var(--serif); letter-spacing: .22em; font-size: 13px; color: #9fc4ff; margin-top: 4px; }
+.grid-card p { font-size: clamp(15px, 2.3vh, 20px); line-height: 1.35; margin: 8px auto 10px; max-width: 560px; font-weight: 600; }
+.grid-card p.hint { font-size: 14px; opacity: .85; margin: 6px auto; }
+.grid-card .facts li { border-color: rgba(95, 168, 255, .4); }
+.grid-card .facts b { color: var(--gold-1); }
+.grid-total { font-family: var(--serif); font-weight: 900; font-size: clamp(34px, 8vh, 72px); background: linear-gradient(180deg, #fff, #ffd35a 55%, #ff9a3a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, .8)); line-height: 1.1; }
+.grid-verdict { margin: 2px auto 8px; }
+.grid-table { width: 100%; border-collapse: collapse; font-size: clamp(13px, 2vh, 17px); margin: 6px 0 4px; }
+.grid-table th, .grid-table td { padding: 4px 6px; border-bottom: 1px solid rgba(95, 168, 255, .3); text-align: right; font-weight: 600; }
+.grid-table thead th { font-family: var(--serif); font-size: 10px; letter-spacing: .14em; color: #9fc4ff; text-align: right; }
+.grid-table th:first-child, .grid-table td:first-child { text-align: left; }
+.grid-table tbody th { font-family: var(--serif); color: #cfe0ff; }
+.grid-table tr.full td, .grid-table tr.full th { color: var(--gold-1); }
+.grid-table td b { font-family: var(--serif); color: #fff; }
+.grid-table tr.award th { text-align: left; }
+.grid-card .gold-btn { margin-top: 12px; }
+
+/* ------------------------------------------------------------------ mobile layouts */
+@media (orientation: portrait) {
+  .od-status { width: 96vw; padding: 2px 8px; gap: 6px; }
+  .od-note { font-size: 11.5px; }
+  .od-lamps img { width: 22px; }
+  .od-switch { width: 84px; }
+  .od-logo { height: 52%; right: 0; bottom: -10%; }
+  .panel-row { grid-template-columns: auto 1fr auto auto; grid-template-areas: 'ro ro ro ro' 'tools . act act'; }
+  .app.od-on .panel-row, .panel-row:has(.od-switch) { grid-template-areas: 'ro ro ro ro' 'tools tools act act'; }
+  .actions { gap: 6px; }
+  .od-strip { padding: 2px 10px; gap: 0 8px; margin: 0 auto; }
+  .od-strip i { font-size: 9px; letter-spacing: .1em; }
+  .od-strip b { font-size: 14px; }
+  .tools { display: grid; grid-template-columns: repeat(3, 34px); gap: 4px; }
+  .gh-top { grid-template-columns: repeat(2, 1fr); }
+  .gh-top .gh-stat:nth-child(n+3) { grid-row: 2; }
+  .charge-btn { width: min(70vw, 300px); }
+  .grid-table { font-size: 12px; }
+  .grid-table th, .grid-table td { padding: 3px 3px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .od-status { padding: 0 10px; }
+  .od-chance { display: none; }
+  .od-status:has(.od-strip.short) .od-note { display: none; }
+  .od-lamps img { width: 20px; }
+  .od-switch { width: 70px; }
+  .od-note { font-size: 11px; white-space: nowrap; }
+  .od-strip { padding: 1px 8px; gap: 0 6px; }
+  .od-strip i { font-size: 8px; letter-spacing: .08em; }
+  .od-strip b { font-size: 12px; }
+  .od-logo { display: none; }
+  .gh-top { max-width: 640px; }
+  .charge-btn { width: clamp(160px, 38vh, 240px); }
+  .grid-card .facts, .grid-card p { display: none; }
+  .grid-card.summary .facts { display: block; }
+}
+
+/* ------------------------------------------------------------------ reduced motion: nothing travels, pulses or breathes */
+@media (prefers-reduced-motion: reduce) {
+  .od-edge { animation: none !important; --od-a: 220deg; }
+  .charge-btn.ready { animation: none !important; }
+  .od-switch img, .od-lamps img { transition-duration: .01ms !important; }
+}
+
+/* developer panel */
+.dev-pair { display: inline-flex; gap: 2px; }
+.dev-btn.alt { background: #2a2a6a; }
+
+/* one-row charge bar; wide stake readout while OVERDRIVE is on */
+.od-chance { display: none; }
+@media (orientation: landscape) { .od-status { flex-wrap: nowrap; } .od-note { flex: 1 1 auto; min-width: 0; } .od-strip { flex: none; } }
+
+.gh-banner { margin-top: 40px; position: relative; z-index: 2; }

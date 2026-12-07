@@ -6,6 +6,10 @@ import {
 import { CHANCE_TABLE, CHEST_PRIZE_TABLE } from '../src/engine/cardFeatures';
 import { GROUP_AWARD, PLOTS } from '../src/engine/freeSpins';
 import { GROUPS } from '../src/engine/boardData';
+import {
+  OD_STAKE_PERCENT, OVERLAY_CHANCE, PG_CASH, PG_CORE_BONUS, PG_FULL_GRID, PG_MAX_PULSES, PG_MAX_WIN, PG_MULT, PG_OUTCOMES, PG_PULSES, PG_REACTORS,
+  PG_SEGMENTS, PG_WEIGHT_TOTAL, SURGE_PERMILLE,
+} from '../src/engine/overdrive/config';
 
 /** Regenerates docs/PAYTABLE.md from the engine configuration, so the document can never drift from the game. */
 const order: SymbolId[] = ['TYCOON', 'HOTEL', 'VAULT', 'KEY', 'HAT', 'DEED_MF', 'DEED_PL', 'CAR', 'TRAIN', 'HOUSES', 'ACE', 'KING', 'QUEEN', 'JACK', 'TEN'];
@@ -92,6 +96,36 @@ ${CHEST_PRIZE_TABLE.map((p) => `| ${p.value.kind === 'cash' ? `${p.value.mult}×
 | Card | Weight |
 | --- | --- |
 ${CHANCE_TABLE.map((p) => `| ${p.value.kind === 'cash' ? `${p.value.mult}× stake: ${p.value.text}` : p.value.text} | ${p.weight} |`).join('\n')}
+
+## OVERDRIVE (optional extra stake)
+
+OVERDRIVE is off on every load. When it is on, each paid spin costs the base stake plus an extra stake of ${OD_STAKE_PERCENT}% of it.
+The base reels, base pays and base features are not changed. Prizes below are multiples of the OVERDRIVE (extra) stake.
+
+| Overlays on one spin | What happens |
+| --- | --- |
+| 0, 1 or 2 | Nothing extra |
+| 3 | Surge: ${SURGE_PERMILLE[3] / 1000}× the OVERDRIVE stake |
+| 4 | Surge: ${SURGE_PERMILLE[4] / 1000}× the OVERDRIVE stake |
+| 5 | OVERDRIVE: POWER GRID |
+
+Each reel has an independent ${(OVERLAY_CHANCE[0] * 100).toFixed(0)}% chance of an overlay.
+
+### Power Grid
+
+${PG_REACTORS} reactors of ${PG_SEGMENTS} segments each. You start with ${PG_PULSES} pulses; a pulse that charges anything restores ${PG_PULSES}. At most ${PG_MAX_PULSES} pulses.
+
+| Pulse outcome (per open reactor) | Weight (of ${PG_WEIGHT_TOTAL}) | Segments |
+| --- | --- | --- |
+${PG_OUTCOMES.map((o) => `| ${o.id} | ${o.weight} | ${o.segments} |`).join('\n')}
+
+* Cash awards: ${PG_CASH.map((c) => `${c.value}× (weight ${c.weight})`).join(', ')}.
+* Multiplier steps: ${PG_MULT.map((m) => `+${m.value} (weight ${m.weight})`).join(', ')}.
+* A full reactor pays its cash × (1 + multiplier steps) plus a core bonus of ${PG_CORE_BONUS}×. A reactor that is not full pays its cash only.
+* All ${PG_REACTORS} reactors full adds ${PG_FULL_GRID}×. Power Grid pays at most ${PG_MAX_WIN}× the OVERDRIVE stake.
+* Free spins and Power Grid rounds take no extra stake.
+
+Exact and simulated return figures are in [OVERDRIVE.md](OVERDRIVE.md).
 
 ## Limits
 

@@ -12,11 +12,17 @@ import {
 } from '../engine/config';
 import type { Grid } from '../engine/evaluate';
 import type { FsSpin } from '../engine/freeSpins';
-import { CryptoRng } from '../engine/rng';
+import { CryptoRng, SeededRng } from '../engine/rng';
 import { classify, playRound, type Feature, type RoundResult } from '../engine/round';
 import { getScenario } from '../engine/scenarios';
 import { STRIPS } from '../engine/strips';
 import { Wallet } from '../engine/wallet';
+import { PG_MAX_PULSES } from '../engine/overdrive/config';
+import { playPowerGrid, snapshotAfter, type PgResult } from '../engine/overdrive/powerGrid';
+import { playOverdriveRound, type OverdriveRoundResult } from '../engine/overdrive/round';
+import { getOdScenario, OD_SCENARIOS } from '../engine/overdrive/scenarios';
+import { stakeBreakdown } from '../engine/overdrive/stake';
+import type { PowerGridScene } from '../render/powergrid';
 import { fx } from '../render/fx';
 import { reducedMotion, startPerfMonitor } from '../render/perf';
 import { ReelsView, type SpinPlan } from '../render/reels';
@@ -24,7 +30,7 @@ import { shouldStopAuto, type AutoConfig } from './autoplay';
 import { loadSymbols } from '../render/textures';
 import type { BoardScene } from '../render/board3d';
 import { Cancelled, cancelOverlays, closeOverlay, hooks, showOverlay } from './overlays';
-import { gbp, signedGbp, store, stakeOf, type MsgKind, type Theme } from './store';
+import { gbp, signedGbp, store, stakeOf, type GridHud, type MsgKind, type ReactorHud, type Theme } from './store';
 
 const INITIAL_GRID: Grid = [
   ['ACE', 'KEY', 'TEN'],
@@ -52,7 +58,14 @@ export class GameController {
   private queued: string | null = null;
   private rollResolve: (() => void) | null = null;
   lastRound: RoundResult | null = null;
+  /** The OVERDRIVE half of the current paid spin, when the mode is on. */
+  lastOverdrive: OverdriveRoundResult | null = null;
   private reelLoopStop: (() => void) | null = null;
+  private queuedOd: string | null = null;
+  private odBudget = 0;
+  private grid: PowerGridScene | null = null;
+  private gridLoading: Promise<void> | null = null;
+  private chargeResolve: (() => void) | null = null;
 
   // ----------------------------------------------------------------------------------------------------
   // Boot
@@ -158,6 +171,49 @@ export class GameController {
     store.set({ turbo: !store.state.turbo });
   }
 
+  /** True only when the game is idle, so the mode cannot change during a spin, a win, a bonus or autoplay. */
+  get canSwitchOverdrive(): boolean {
+    const s = store.state;
+    return s.phase === 'idle' && !s.auto && !s.fs && !s.tourActive && !s.gridActive && !s.overlay && !this.wallet.activeRound;
+  }
+
+  /** The OVERDRIVE switch. Does nothing (and says why) unless the game is idle. */
+  toggleOverdrive() {
+    if (!this.canSwitchOverdrive) {
+      store.set({ odAnnounce: 'OVERDRIVE can only be switched between spins.' });
+      return;
+    }
+    this.setOverdrive(!store.state.od);
+  }
+
+  private setOverdrive(on: boolean) {
+    if (store.state.od === on) return;
+    this.cancelAnimations();
+    const bd = stakeBreakdown(this.stake, true);
+    store.set({
+      od: on,
+      odHud: { charged: [false, false, false, false, false], final: false, surge: 0 },
+      odAnnounce: on
+        ? `OVERDRIVE on. Each spin costs ${gbp(bd.total)}: ${gbp(bd.base)} stake plus ${gbp(bd.overdrive)} OVERDRIVE.`
+        : `OVERDRIVE off. Each spin costs ${gbp(bd.base)}.`,
+    });
+    this.reels.overdrive.setMode(on);
+    this.reels.overdrive.clear();
+    audio.od.switchMode(on);
+    audio.playMusic(on ? 'overdrive' : 'lounge', 1.8);
+    this.msg(on ? 'OVERDRIVE ON' : 'OVERDRIVE OFF', 'info', on ? `Each paid spin now costs ${gbp(bd.total)}: ${gbp(bd.base)} + ${gbp(bd.overdrive)} OVERDRIVE` : 'Standard play. The extra stake is no longer charged');
+    if (on) void this.ensureGrid();
+  }
+
+  /** The soundtrack that belongs to the idle screen in the current mode. */
+  private baseTrack() {
+    return store.state.od ? ('overdrive' as const) : ('lounge' as const);
+  }
+
+  private cancelAnimations() {
+    this.reels.overdrive.clear();
+  }
+
   /** The main button: spin when idle, slam-stop while reels turn, skip the celebration while presenting. */
   async onSpinPressed() {
     await audio.unlock();
@@ -206,14 +262,18 @@ export class GameController {
   }
 
   /** Decides after each round whether autoplay carries on. */
-  private autoNext(result: RoundResult) {
+  private autoNext(result: RoundResult, od: OverdriveRoundResult | null) {
     if (!store.state.auto) return;
     const played = store.state.autoCount + 1;
     store.set({ autoCount: played });
+    // With OVERDRIVE on, the stake for every stop condition is the actual total stake, and the win is the gross
+    // return of the whole spin.
+    const totalStake = od ? od.totalStake : result.stake;
+    const totalWin = od ? od.totalWin : result.totalWin;
     const why = shouldStopAuto(
       store.state.autoCfg,
-      { totalWin: result.totalWin, stake: result.stake, featureCount: result.features.length, capped: result.capped },
-      { played, balance: this.wallet.balance, startBalance: this.autoStartBalance, canAffordNext: this.wallet.canAfford(this.stake) },
+      { totalWin, stake: totalStake, featureCount: result.features.length + (od?.powerGrid ? 1 : 0), capped: result.capped || !!od?.powerGrid?.capped },
+      { played, balance: this.wallet.balance, startBalance: this.autoStartBalance, canAffordNext: this.wallet.canAfford(stakeBreakdown(this.stake, store.state.od).total) },
     );
     if (why) {
       this.stopAuto(why);
@@ -226,43 +286,83 @@ export class GameController {
     }, delay);
   }
 
+  /** Developer: sets the balance while idle (for testing insufficient-funds paths). Not counted in any statistic. */
+  devSetBalance(pence: number) {
+    if (store.state.phase !== 'idle') return;
+    this.wallet.devSetBalance(pence);
+  }
+
   forceNext(id: string | null) {
     this.queued = id;
+  }
+  /** Developer: force the next spin's OVERDRIVE outcome (switches the mode on if it is off). */
+  forceOdNext(id: string | null) {
+    this.queuedOd = id;
   }
 
   async spin(): Promise<void> {
     const s = store.state;
     if (s.phase !== 'idle') return;
-    const stake = this.stake;
-    if (!this.wallet.canAfford(stake)) {
+    const base = this.stake;
+    const odScenario = this.queuedOd ? getOdScenario(this.queuedOd) : undefined;
+    const baseScenarioId = this.queued ?? odScenario?.base ?? null;
+    const odOn = s.od || !!odScenario;
+    const bd = stakeBreakdown(base, odOn);
+    if (!this.wallet.canAfford(bd.total)) {
       audio.error();
-      this.msg('INSUFFICIENT BALANCE', 'error', `Your balance is below the ${gbp(stake, true)} stake. Choose a lower stake${this.wallet.balance < STAKES[0] ? ' or reset the demo' : ''}.`);
+      const cost = odOn
+        ? `This spin costs ${gbp(bd.total)} (${gbp(bd.base, true)} stake + ${gbp(bd.overdrive, true)} OVERDRIVE), more than your balance. Choose a lower stake or switch OVERDRIVE off`
+        : `Your balance is below the ${gbp(base, true)} stake. Choose a lower stake`;
+      this.msg('INSUFFICIENT BALANCE', 'error', `${cost}${this.wallet.balance < STAKES[0] ? ' or reset the demo' : ''}.`);
       this.checkBroke();
       return;
     }
-    const scenarioId = this.queued;
     this.queued = null;
-    const scenario = scenarioId ? getScenario(scenarioId) : undefined;
-    this.counted = !scenario;
+    this.queuedOd = null;
+    const scenario = baseScenarioId ? getScenario(baseScenarioId) : undefined;
+    const forcedLabel = scenario?.label ?? odScenario?.label ?? null;
+    this.counted = !scenario && !odScenario;
+    if (odScenario && !s.od) this.setOverdrive(true);
     const balanceBefore = this.wallet.balance;
-    const id = this.wallet.begin(stake, this.counted);
+    // One deduction, once: base stake plus the OVERDRIVE stake when the mode is on.
+    const id = this.wallet.begin(bd.total, this.counted, bd.overdrive);
     if (id === null) return;
     this.roundStartBalance = balanceBefore;
     this.roundId = id;
     const ep = this.epoch;
     this.skipFlag = false;
-    store.set({ phase: 'spinning', lastWin: 0, roundWin: 0, forced: scenario?.id ?? null, ctaReset: false });
-    this.msg(scenario ? `TEST ROUND: ${scenario.label.toUpperCase()}` : 'GOOD LUCK', 'info');
+    store.set({
+      phase: 'spinning',
+      lastWin: 0,
+      roundWin: 0,
+      forced: scenario?.id ?? odScenario?.id ?? null,
+      ctaReset: false,
+      odHud: { charged: [false, false, false, false, false], final: false, surge: 0 },
+    });
+    this.msg(forcedLabel ? `TEST ROUND: ${forcedLabel.toUpperCase()}` : 'GOOD LUCK', 'info', odOn ? `Total stake ${gbp(bd.total)}: ${gbp(bd.base, true)} + ${gbp(bd.overdrive, true)} OVERDRIVE` : undefined);
     this.reels.killHighlights();
+    this.reels.overdrive.clear();
     audio.spinStart();
 
     // The whole outcome is decided here, before any animation starts.
-    const result = playRound(this.rng, stake, { scenario });
+    let od: OverdriveRoundResult | null = null;
+    let result: RoundResult;
+    if (odOn) {
+      od = playOverdriveRound(this.rng, base, {
+        scenario,
+        force: odScenario ? { overlays: odScenario.overlays, grid: odScenario.grid } : undefined,
+      });
+      result = od.base;
+    } else {
+      result = playRound(this.rng, base, { scenario });
+    }
     this.lastRound = result;
+    this.lastOverdrive = od;
     this.budget = result.totalWin;
+    this.odBudget = od?.odWin ?? 0;
     try {
-      await this.runRound(result, ep);
-      this.finishRound(result);
+      await this.runRound(result, od, ep);
+      this.finishRound(result, od);
     } catch (e) {
       if (e instanceof Cancelled) return;
       console.error(e);
@@ -273,9 +373,24 @@ export class GameController {
   private abortRound() {
     // Defensive: if anything unexpected throws, settle what the engine already decided so no win is lost.
     if (this.roundId !== null && this.budget > 0) this.creditPaid(this.budget);
+    if (this.roundId !== null && this.odBudget > 0) this.creditOd(this.odBudget);
     if (this.roundId !== null) this.wallet.settle(this.roundId);
     this.roundId = null;
-    store.set({ phase: 'idle', theme: 'base', overlay: null, fs: null, tourActive: false });
+    this.odBudget = 0;
+    this.grid?.abort();
+    audio.cancelScheduled();
+    store.set({ phase: 'idle', theme: 'base', overlay: null, fs: null, tourActive: false, grid: null, gridActive: false });
+    audio.playMusic(this.baseTrack());
+  }
+
+  /** Pays part of the OVERDRIVE winnings (surge or Power Grid) from the amount the engine decided. */
+  private creditOd(amount: number) {
+    if (this.roundId === null) return;
+    const a = Math.max(0, Math.min(amount, this.odBudget));
+    if (a <= 0) return;
+    this.odBudget -= a;
+    this.wallet.credit(this.roundId, a, this.counted, true);
+    store.set({ roundWin: store.state.roundWin + a, lastWin: store.state.roundWin + a });
   }
 
   private creditPaid(amount: number) {
@@ -287,26 +402,30 @@ export class GameController {
     store.set({ roundWin: store.state.roundWin + a, lastWin: store.state.roundWin + a });
   }
 
-  private finishRound(result: RoundResult) {
+  private finishRound(result: RoundResult, od: OverdriveRoundResult | null) {
     if (this.roundId === null) return;
     // Pay any rounding remainder so the credited total equals the engine's total exactly.
     this.creditPaid(this.budget);
+    this.creditOd(this.odBudget);
     const credited = this.wallet.settle(this.roundId);
     this.roundId = null;
-    const total = result.totalWin;
+    const total = od ? od.totalWin : result.totalWin;
     if (credited !== total) console.warn('Settlement mismatch', credited, total);
-    const stake = result.stake;
+    const stake = od ? od.totalStake : result.stake;
     const net = total - stake;
     const kind = classify(total, stake);
     store.set({ phase: 'idle', theme: 'base', lastWin: total, forced: null });
     this.reels.killHighlights();
-    if (kind === 'no-win') this.msg('NO WIN', 'none', 'Better luck on the next spin');
-    else if (kind === 'partial-return') this.msg(`RETURNED ${gbp(total)}`, 'partial', `${gbp(stake - total)} less than your ${gbp(stake, true)} stake  ·  Net ${signedGbp(net)}`);
-    else if (kind === 'stake-returned') this.msg('STAKE RETURNED', 'returned', `You got your ${gbp(stake, true)} back  ·  Net ${gbp(0)}`);
-    else this.msg(`WIN ${gbp(total)}`, 'net-win', `Net ${signedGbp(net)} on a ${gbp(stake, true)} stake`);
-    if (result.forced) this.msg(`TEST ROUND RESULT ${gbp(total)}`, 'info', 'Forced developer round: excluded from session statistics');
+    // With OVERDRIVE on, every result line says what the whole spin cost and separates gross return from net.
+    const split = od ? ` (${gbp(od.baseStake, true)} + ${gbp(od.odStake, true)} OVERDRIVE)` : '';
+    if (kind === 'no-win') this.msg('NO WIN', 'none', od ? `Total stake ${gbp(stake)}${split}` : 'Better luck on the next spin');
+    else if (kind === 'partial-return') this.msg(`RETURNED ${gbp(total)}`, 'partial', `${gbp(stake - total)} less than your ${gbp(stake, true)} total stake${split}  ·  Net ${signedGbp(net)}`);
+    else if (kind === 'stake-returned') this.msg('STAKE RETURNED', 'returned', `You got your ${gbp(stake, true)} total stake${split} back  ·  Net ${gbp(0)}`);
+    else this.msg(`WIN ${gbp(total)}`, 'net-win', `Gross ${gbp(total)}  ·  Net ${signedGbp(net)} on a ${gbp(stake, true)} total stake${split}`);
+    if (result.forced || od?.forced) this.msg(`TEST ROUND RESULT ${gbp(total)}`, 'info', 'Forced developer round: excluded from session statistics');
+    if (od) store.set({ odAnnounce: `Spin result: gross return ${gbp(total)}, net ${signedGbp(net)} on a total stake of ${gbp(stake)}.` });
     this.checkBroke();
-    this.autoNext(result);
+    this.autoNext(result, od);
   }
 
   private checkBroke() {
@@ -323,9 +442,14 @@ export class GameController {
   // ----------------------------------------------------------------------------------------------------
   // Round presentation
   // ----------------------------------------------------------------------------------------------------
-  private async runRound(r: RoundResult, ep: number) {
+  /**
+   * Feature order on one spin, always the same: reels stop (overlays appear as their reels stop), base-game wins,
+   * then the existing features in the engine's order (Chance, Community Chest, Grand Tour, Free Spins), then the
+   * OVERDRIVE surge, then OVERDRIVE: POWER GRID last. Every feature that was awarded is played.
+   */
+  private async runRound(r: RoundResult, od: OverdriveRoundResult | null, ep: number) {
     const { base } = r;
-    await this.spinReels(base.grid, base.stops, STRIPS.base, ep);
+    await this.spinReels(base.grid, base.stops, STRIPS.base, ep, od);
     this.alive(ep);
     store.set({ phase: 'presenting' });
     await this.presentBaseWin(r, ep);
@@ -341,6 +465,28 @@ export class GameController {
     if (r.capped) {
       await showOverlay({ kind: 'maxwin', amount: r.totalWin });
     }
+    if (od) {
+      store.set({ phase: 'presenting' });
+      await this.presentSurge(od, ep);
+      this.alive(ep);
+      if (od.powerGrid) {
+        store.set({ phase: 'feature' });
+        await this.runPowerGrid(od.powerGrid, od, ep, false);
+        this.alive(ep);
+      }
+    }
+  }
+
+  private async presentSurge(od: OverdriveRoundResult, ep: number) {
+    if (od.surge <= 0) return;
+    store.set({ odHud: { ...store.state.odHud, surge: od.surge } });
+    this.msg(`OVERDRIVE SURGE ${gbp(od.surge)}`, 'win', `${od.overlayCount} reels charged. Paid on your ${gbp(od.odStake, true)} OVERDRIVE stake`);
+    // A surge is only celebrated when it beats the whole spin's stake.
+    if (od.surge > od.totalStake) audio.win('small');
+    else audio.coins(4, 0.5);
+    this.creditOd(od.surge);
+    await this.sleep(1500, true);
+    this.alive(ep);
   }
 
   private anticipation(grid: Grid): number[] {
@@ -356,10 +502,10 @@ export class GameController {
     return [...out].sort();
   }
 
-  private async spinReels(target: Grid, stops: number[], strips: SymbolId[][], ep: number) {
+  private async spinReels(target: Grid, stops: number[], strips: SymbolId[][], ep: number, od: OverdriveRoundResult | null = null) {
     const anticipate = this.anticipation(target);
     this.reelLoopStop?.();
-    this.reelLoopStop = audio.startReelLoop();
+    this.reelLoopStop = od || store.state.od ? audio.od.startReelLoop() : audio.startReelLoop();
     const plan: SpinPlan = {
       target,
       strips,
@@ -368,9 +514,13 @@ export class GameController {
       anticipate,
       onStop: (i) => {
         audio.reelStop(i);
+        if (od) audio.od.reelStop(i);
+        // The overlay appears exactly when its reel stops, and only if the engine awarded it to that reel.
+        if (od?.overlays[i]) this.revealOverlay(i);
         if (i === REELS - 1) {
           this.reelLoopStop?.();
           this.reelLoopStop = null;
+          if (od) this.finishReveal(od);
         }
       },
       onAnticipate: (i) => audio.anticipation(i),
@@ -379,6 +529,21 @@ export class GameController {
     this.reelLoopStop?.();
     this.reelLoopStop = null;
     this.alive(ep);
+  }
+
+  private revealOverlay(i: number) {
+    const charged = [...store.state.odHud.charged];
+    charged[i] = true;
+    store.set({ odHud: { ...store.state.odHud, charged } });
+    this.reels.overdrive.reveal(i);
+    audio.od.overlay(i);
+  }
+
+  private finishReveal(od: OverdriveRoundResult) {
+    store.set({
+      odHud: { ...store.state.odHud, charged: [...od.overlays], final: true },
+      odAnnounce: `${od.overlayCount} of 5 reels charged.${od.powerGrid ? ' All five. Power Grid begins.' : ''}`,
+    });
   }
 
   private tierOf(win: number, stake: number): 'small' | 'good' | 'big' | 'mega' | 'epic' {
@@ -469,8 +634,8 @@ export class GameController {
 
   private setTheme(t: Theme) {
     store.set({ theme: t });
-    fx.setTheme(t);
-    audio.playMusic(t === 'free' ? 'free' : t === 'bonus' ? 'board' : 'lounge');
+    fx.setTheme(t === 'grid' ? 'bonus' : t);
+    audio.playMusic(t === 'free' ? 'free' : t === 'bonus' ? 'board' : t === 'grid' ? 'grid' : this.baseTrack());
   }
 
   private async runFreeSpins(f: Extract<Feature, { kind: 'FREE_SPINS' }>, stake: number, ep: number) {
@@ -636,6 +801,203 @@ export class GameController {
   }
 
   // ----------------------------------------------------------------------------------------------------
+  // OVERDRIVE: POWER GRID
+  // ----------------------------------------------------------------------------------------------------
+  /** Creates the Power Grid renderer the first time it is needed (a second WebGL canvas, kept hidden until used). */
+  private ensureGrid(): Promise<void> {
+    if (this.grid) return Promise.resolve();
+    this.gridLoading ??= (async () => {
+      try {
+        const mod = await import('../render/powergrid');
+        const scene = new mod.PowerGridScene();
+        await scene.init(document.getElementById('grid-layer')!);
+        this.grid = scene;
+      } catch (e) {
+        console.warn('Power Grid scene unavailable', e);
+      } finally {
+        this.gridLoading = null;
+      }
+    })();
+    return this.gridLoading;
+  }
+
+  private reactorHuds(pg: PgResult, pulses: number): ReactorHud[] {
+    return snapshotAfter(pg, pulses).map((r) => ({
+      charge: r.charge,
+      cashUnits: r.cashUnits,
+      multSteps: r.multSteps,
+      full: r.full,
+      worth: Math.round(r.worthUnits * pg.stake),
+    }));
+  }
+
+  private gridPatch(patch: Partial<GridHud>) {
+    const g = store.state.grid;
+    if (g) store.set({ grid: { ...g, ...patch } });
+  }
+
+  private liveTotal(reactors: ReactorHud[]) {
+    return reactors.reduce((n, r) => n + r.worth, 0);
+  }
+
+  /** Waits for the CHARGE GRID button (or the Enter and Space keys). Autoplay presses it for the player. */
+  private waitCharge(): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      const ep = this.epoch;
+      let auto = 0;
+      const go = () => {
+        window.clearTimeout(auto);
+        this.chargeResolve = null;
+        if (ep !== this.epoch) reject(new Cancelled());
+        else resolve();
+      };
+      this.chargeResolve = go;
+      this.gridPatch({ canCharge: true, stage: 'awaiting' });
+      if (store.state.auto) auto = window.setTimeout(go, 1100);
+    });
+  }
+
+  /** The CHARGE GRID button. */
+  pressCharge() {
+    if (!this.chargeResolve) return;
+    audio.click();
+    this.gridPatch({ canCharge: false });
+    this.chargeResolve();
+  }
+
+  /**
+   * Plays a Power Grid result that was decided before the feature began. The pulses, prizes and totals all come
+   * from `pg`; this function only shows them. With `preview` set nothing is paid and no stake was taken.
+   */
+  private async runPowerGrid(pg: PgResult, od: OverdriveRoundResult | null, ep: number, preview: boolean) {
+    const stake = pg.stake;
+    const totalStake = od?.totalStake ?? stake;
+    await this.ensureGrid();
+    this.alive(ep);
+    const scene = this.grid;
+    const startHud: ReactorHud[] = this.reactorHuds(pg, 0);
+    this.msg('OVERDRIVE: POWER GRID', 'feature', preview ? 'Preview only: no stake taken, nothing paid' : 'Five reels charged');
+    this.reels.showTrigger([]);
+    store.set({
+      theme: 'grid',
+      gridActive: true,
+      odAnnounce: 'Power Grid. Five reactors, three pulses. Press Charge Grid for each pulse.',
+      grid: {
+        stage: 'intro',
+        pulsesLeft: 3,
+        pulseNo: 1,
+        maxPulses: PG_MAX_PULSES,
+        reactors: startHud,
+        total: 0,
+        fullGridAward: pg.fullGridAward || Math.round(pg.stake * 1150),
+        canCharge: false,
+        banner: null,
+        preview,
+        stake,
+      },
+    });
+    fx.setTheme('bonus');
+    audio.od.gridEntry();
+    audio.after(3300, () => {
+      if (store.state.gridActive) audio.playMusic('grid', 1.6);
+    });
+    if (scene) await scene.enter(stake);
+    this.alive(ep);
+    await showOverlay({ kind: 'gridIntro', stake });
+    this.alive(ep);
+
+    let hud = startHud;
+    for (const pulse of pg.pulses) {
+      this.alive(ep);
+      this.gridPatch({ pulsesLeft: pulse.pulsesLeftBefore, pulseNo: pulse.n, banner: null });
+      await this.waitCharge();
+      this.alive(ep);
+      this.gridPatch({ stage: 'pulsing', canCharge: false });
+      const after = this.reactorHuds(pg, pulse.n);
+      if (scene) await scene.pulse(pulse, hud, after, { quick: store.state.turbo, sleep: (ms) => this.sleep(ms), alive: () => this.alive(ep) });
+      else await this.sleep(400);
+      hud = after;
+      this.gridPatch({ reactors: after, total: this.liveTotal(after), pulsesLeft: pulse.pulsesLeftAfter });
+      this.alive(ep);
+      const done = pulse.reactors.filter((r) => r.completed).length;
+      if (done) store.set({ odAnnounce: `${done} reactor${done === 1 ? '' : 's'} fully charged.` });
+    }
+
+    if (pg.fullGrid) {
+      this.gridPatch({ banner: 'FULL GRID', canCharge: false });
+      store.set({ odAnnounce: 'All five reactors fully charged. Full grid award.' });
+      audio.od.allFull();
+      if (scene) await scene.fullGrid();
+      else await this.sleep(1500);
+      this.alive(ep);
+      await this.sleep(1600);
+    } else {
+      this.gridPatch({ banner: pg.total > 0 ? 'FEATURE COMPLETE' : 'NO CHARGE BANKED' });
+      await this.sleep(900);
+    }
+
+    // Collect: each reactor's prize is paid in turn, then the full-grid award, so the total is always the sum shown.
+    this.gridPatch({ stage: 'collecting', banner: null });
+    audio.od.calculating();
+    await this.sleep(1200);
+    let running = 0;
+    for (let i = 0; i < pg.reactors.length; i++) {
+      this.alive(ep);
+      const f = pg.reactors[i];
+      if (f.paid > 0) {
+        running += f.paid;
+        if (!preview) this.creditOd(f.paid);
+        if (scene) await scene.collect(i, f.paid);
+        else await this.sleep(300);
+        this.gridPatch({ total: running });
+        await this.sleep(250);
+      }
+    }
+    if (pg.fullGridPaid > 0) {
+      running += pg.fullGridPaid;
+      if (!preview) this.creditOd(pg.fullGridPaid);
+      this.gridPatch({ total: running, banner: 'FULL GRID AWARD' });
+      audio.od.collect();
+      await this.sleep(1000);
+    }
+    this.alive(ep);
+    this.gridPatch({ stage: 'result', total: pg.total });
+    // Celebrate only a return that beats the whole spin's stake; a smaller return is calm, and nothing is quiet.
+    audio.od.result(pg.total > totalStake ? 'celebrate' : pg.total > 0 ? 'neutral' : 'none');
+    store.set({ odAnnounce: `Power Grid returned ${gbp(pg.total)}.` });
+    await showOverlay({ kind: 'gridSummary', result: pg, totalStake, odStake: stake, preview });
+    this.alive(ep);
+
+    if (scene) await scene.exit();
+    store.set({ gridActive: false, grid: null });
+    this.setTheme('base');
+    this.reels.killHighlights();
+  }
+
+  /** Developer: shows a Power Grid scenario with no stake and no payout. */
+  async previewPowerGrid(id: string) {
+    if (store.state.phase !== 'idle' || this.wallet.activeRound) return;
+    const sc = getOdScenario(id);
+    if (!sc?.grid) return;
+    const ep = this.epoch;
+    store.set({ phase: 'feature', modal: null, forced: `${sc.id} (preview)` });
+    this.msg('POWER GRID PREVIEW', 'info', 'Visual only: your balance is not touched');
+    try {
+      const pg = playPowerGrid(new SeededRng(1), 1000, sc.grid);
+      this.odBudget = 0;
+      await this.runPowerGrid(pg, null, ep, true);
+      store.set({ phase: 'idle', forced: null });
+      this.msg('PREVIEW ENDED', 'info', 'Nothing was staked or paid');
+    } catch (e) {
+      if (!(e instanceof Cancelled)) {
+        console.error(e);
+        this.grid?.abort();
+        store.set({ phase: 'idle', forced: null, gridActive: false, grid: null, theme: 'base' });
+      }
+    }
+  }
+
+  // ----------------------------------------------------------------------------------------------------
   // Reset
   // ----------------------------------------------------------------------------------------------------
   /** Returns the demo to its opening state, whatever is happening. Safe during any animation. */
@@ -648,12 +1010,19 @@ export class GameController {
     this.rollResolve = null;
     this.reelLoopStop?.();
     this.reelLoopStop = null;
+    this.chargeResolve = null;
+    audio.cancelScheduled();
     gsap.globalTimeline.clear();
     fx.clear();
     this.board?.abort();
+    this.grid?.abort();
+    this.reels.overdrive.setMode(false);
     this.roundId = null;
     this.budget = 0;
+    this.odBudget = 0;
+    this.lastOverdrive = null;
     this.queued = null;
+    this.queuedOd = null;
     this.reels.skip();
     this.reels.killHighlights();
     this.reels.setGrid(INITIAL_GRID);
@@ -667,6 +1036,11 @@ export class GameController {
       fsSpin: null,
       tour: null,
       tourActive: false,
+      grid: null,
+      gridActive: false,
+      od: false,
+      odHud: { charged: [false, false, false, false, false], final: false, surge: 0 },
+      odAnnounce: 'Demo reset. OVERDRIVE is off.',
       forced: null,
       winLines: null,
       ctaReset: false,
@@ -676,6 +1050,7 @@ export class GameController {
     fx.setTheme('base');
     audio.playMusic('lounge');
     audio.click();
+    void OD_SCENARIOS;
   }
 
   closeFinalOverlay() {

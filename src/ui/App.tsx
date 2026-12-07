@@ -6,6 +6,9 @@ import { PLOTS } from '../engine/freeSpins';
 import { GROUPS } from '../engine/boardData';
 import { game } from '../game/controller';
 import { gbp, signedGbp, store, useGame } from '../game/store';
+import { stakeBreakdown } from '../engine/overdrive/stake';
+import { OVERLAY_CHANCE } from '../engine/overdrive/config';
+import { odUrl } from '../render/overdrive/art';
 import { beamsLayer, logoSvg } from '../render/scene';
 import { fx } from '../render/fx';
 import { DevPanel } from '../dev/DevPanel';
@@ -128,6 +131,129 @@ function FsHud() {
   );
 }
 
+
+// ------------------------------------------------------------------------------------------------------
+// OVERDRIVE: switch, stake strip, charge bar, Power Grid HUD
+// ------------------------------------------------------------------------------------------------------
+/** True only while the game is completely idle, the only time the mode may change. */
+function useCanSwitchOd() {
+  return useGame((s) => s.phase === 'idle' && !s.auto && !s.fs && !s.tourActive && !s.gridActive && !s.overlay && !s.modal);
+}
+
+function OdSwitch() {
+  const on = useGame((s) => s.od);
+  const can = useCanSwitchOd();
+  const hint = on ? 'OVERDRIVE is on: each paid spin costs double. Switch off' : 'Switch on OVERDRIVE: adds an equal extra stake and a chance of Power Grid';
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label="OVERDRIVE"
+      aria-describedby="od-switch-help"
+      className={`od-switch ${on ? 'on' : 'off'} ${can ? '' : 'locked'}`}
+      aria-disabled={!can}
+      title={can ? hint : 'OVERDRIVE can only be changed between spins'}
+      onClick={() => game.toggleOverdrive()}
+    >
+      <img className="od-sw-off" src={odUrl('toggle-off')} alt="" draggable={false} />
+      <img className="od-sw-on" src={odUrl('toggle-on')} alt="" draggable={false} />
+    </button>
+  );
+}
+
+/** Base stake, OVERDRIVE stake and the total taken, shown before the spin. */
+function OdStakeStrip() {
+  const on = useGame((s) => s.od);
+  const idx = useGame((s) => s.stakeIndex);
+  const balance = useGame((s) => s.balance);
+  if (!on) return null;
+  const bd = stakeBreakdown(STAKES[idx], true);
+  const short = balance < bd.total;
+  return (
+    <div className={`od-strip ${short ? 'short' : ''}`} aria-label="Stake breakdown" title={short ? 'Not enough credit for OVERDRIVE at this stake' : undefined}>
+      <span><i>BASE</i><b>{gbp(bd.base, true)}</b></span>
+      <em aria-hidden="true">+</em>
+      <span className="od"><i>OVERDRIVE</i><b>{gbp(bd.overdrive, true)}</b></span>
+      <em aria-hidden="true">=</em>
+      <span className="tot"><i>TOTAL PER SPIN</i><b>{gbp(bd.total, true)}</b></span>
+      {short && <small className="sr-only" role="status">Not enough credit for OVERDRIVE at this stake. Lower the stake or switch it off.</small>}
+    </div>
+  );
+}
+
+/** Five charge lamps that fill as reels stop with an overlay. Five of five starts Power Grid. */
+function OdStatus() {
+  const on = useGame((s) => s.od);
+  const fs = useGame((s) => !!s.fs);
+  const hud = useGame((s) => s.odHud);
+  if (!on || fs) return null;
+  const n = hud.charged.filter(Boolean).length;
+  const pct = (OVERLAY_CHANCE[0] * 100).toFixed(0);
+  return (
+    <section className={`od-status ${hud.final && n === 5 ? 'full' : ''}`} aria-label="OVERDRIVE charge">
+      <div className="od-lamps" role="img" aria-label={`${n} of 5 reels charged`}>
+        {hud.charged.map((c, i) => (
+          <img key={i} className={c ? 'lit' : ''} src={odUrl(c ? 'charge-indicator-on' : 'charge-indicator-off')} alt="" draggable={false} />
+        ))}
+      </div>
+      <b className="od-count">{n}<small>/5</small></b>
+      <span className="od-note">Five overlays on one spin trigger <strong>POWER GRID</strong><span className="od-chance"> (each reel {pct}%)</span></span>
+      <OdStakeStrip />
+    </section>
+  );
+}
+
+function OdAnnouncer() {
+  const t = useGame((s) => s.odAnnounce);
+  return <div className="sr-only" role="status" aria-live="polite">{t}</div>;
+}
+
+/** Power Grid controls over the reactor scene. The reactors themselves are drawn by the scene. */
+function GridHud() {
+  const g = useGame((s) => s.grid);
+  const active = useGame((s) => s.gridActive);
+  const muted = audio.settings.muted;
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const l = () => bump((n) => n + 1);
+    audio.listeners.add(l);
+    return () => void audio.listeners.delete(l);
+  }, []);
+  const total = useTween(g?.total ?? 0, 500);
+  if (!active || !g) return null;
+  const ended = g.stage === 'result' || g.stage === 'collecting';
+  const pulseTxt = ended ? 'COMPLETE' : `${g.pulseNo}`;
+  return (
+    <div className={`gridhud stage-${g.stage}`}>
+      <div className="gh-top">
+        <div className="gh-stat"><span>PULSES LEFT</span><b key={ended ? 'end' : g.pulsesLeft}>{ended ? 0 : g.pulsesLeft}</b></div>
+        <div className="gh-stat"><span>PULSE</span><b>{pulseTxt}</b></div>
+        <div className="gh-stat total"><span>FEATURE TOTAL</span><b>{gbp(total)}</b></div>
+        <div className="gh-stat"><span>FULL GRID AWARD</span><b>{gbp(g.fullGridAward)}</b></div>
+      </div>
+      {g.preview && <div className="gh-preview">PREVIEW ONLY: no stake taken, nothing paid</div>}
+      {g.banner && <div className="gh-banner" key={g.banner}>{g.banner}</div>}
+      <ul className="sr-only" aria-label="Reactors">
+        {g.reactors.map((r, i) => (
+          <li key={i}>{`Reactor ${i + 1}: ${r.full ? 'full' : `${r.charge} of 5 charged`}, worth ${gbp(r.worth)}${r.multSteps ? `, multiplier ×${1 + r.multSteps}` : ''}`}</li>
+        ))}
+      </ul>
+      <div className="gh-bottom">
+        <button className="th-side" aria-label="Reset demo balance" title="Reset demo" onClick={() => void game.resetDemo()}>
+          <Icon name="reset" size={22} /><span>RESET DEMO</span>
+        </button>
+        <button className={`charge-btn ${g.canCharge ? 'ready' : ''}`} disabled={!g.canCharge} onClick={() => game.pressCharge()} aria-label={g.canCharge ? `Charge grid, pulse ${g.pulseNo}` : 'Charge grid, not ready'}>
+          <img src={odUrl(g.canCharge ? 'button-charge-grid' : 'button-charge-grid-disabled')} alt="" draggable={false} />
+        </button>
+        <button className="th-side right" aria-label={muted ? 'Unmute' : 'Mute'} title="Sound" onClick={() => audio.setMuted(!muted)}>
+          <Icon name={muted ? 'soundOff' : 'sound'} size={22} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ------------------------------------------------------------------------------------------------------
 // Cabinet
 // ------------------------------------------------------------------------------------------------------
@@ -135,14 +261,18 @@ function Cabinet({ hostRef }: { hostRef: React.RefObject<HTMLDivElement | null> 
   const theme = useGame((s) => s.theme);
   const fsActive = useGame((s) => !!s.fs);
   const forced = useGame((s) => s.forced);
+  const od = useGame((s) => s.od && !s.fs);
   return (
-    <main className={`cabinet theme-${theme}`}>
+    <main className={`cabinet theme-${theme} ${od ? 'od' : ''}`}>
       <header className="title">
-        <div className="logo" dangerouslySetInnerHTML={{ __html: LOGO }} role="img" aria-label="Monopoly Grand Fortune" />
+        <div className="logo" dangerouslySetInnerHTML={{ __html: LOGO }} role="img" aria-label={od ? 'Monopoly Grand Fortune, OVERDRIVE on' : 'Monopoly Grand Fortune'} />
+        {od && <img className="od-logo" src={odUrl('logo-overdrive')} alt="" draggable={false} />}
       </header>
       {fsActive ? <FsHud /> : <JackpotBar />}
+      <OdStatus />
       <section className="reel-area">
         <div className="frame">
+          {od && <div className="od-edge" aria-hidden="true"><i className="c tl" /><i className="c tr" /><i className="c bl" /><i className="c br" /></div>}
           <div className="marquee" />
           <div className="reel-well">
             <div className="reel-bg">{Array.from({ length: 5 }, (_, i) => <i key={i} />)}</div>
@@ -201,7 +331,8 @@ function SpinButton() {
   const auto = useGame((s) => s.auto);
   const autoCount = useGame((s) => s.autoCount);
   const cfgSpins = useGame((s) => s.autoCfg.spins);
-  const broke = balance < STAKES[idx] && phase === 'idle';
+  const od = useGame((x) => x.od);
+  const broke = balance < stakeBreakdown(STAKES[idx], od).total && phase === 'idle';
   const label = auto ? 'AUTO' : phase === 'spinning' ? 'STOP' : phase === 'presenting' ? 'SKIP' : 'SPIN';
   const enabled = auto || phase === 'idle' || phase === 'spinning' || phase === 'presenting';
   const [holding, setHolding] = useState(false);
@@ -294,9 +425,12 @@ function Panel() {
           <div className="ro session"><span className="lbl">SESSION NET</span><b className={net > 0 ? 'pos' : net < 0 ? 'neg' : ''}>{signedGbp(net)}</b></div>
         </div>
         <div className="actions">
-          <button className={`turbo ${s.turbo ? 'on' : ''}`} aria-pressed={s.turbo} onClick={() => game.toggleTurbo()} title="Quick spin">
-            <Icon name="bolt" size={22} /><span>QUICK</span>
-          </button>
+          <div className="act-side">
+            <OdSwitch />
+            <button className={`turbo ${s.turbo ? 'on' : ''}`} aria-pressed={s.turbo} onClick={() => game.toggleTurbo()} title="Quick spin">
+              <Icon name="bolt" size={22} /><span>QUICK</span>
+            </button>
+          </div>
           <SpinButton />
         </div>
       </div>
@@ -421,6 +555,7 @@ export function App() {
   const modal = useGame((s) => s.modal);
   const devEnabled = useGame((s) => s.devEnabled);
   const theme = useGame((s) => s.theme);
+  const od = useGame((s) => s.od && !s.fs);
 
   useEffect(() => {
     if (started.current) return;
@@ -439,9 +574,20 @@ export function App() {
       const s = store.state;
       if (e.key === 'Escape' && s.modal) { store.set({ modal: null }); return; }
       if (e.shiftKey && e.key.toLowerCase() === 'd' && s.devEnabled) { store.set({ modal: s.modal === 'dev' ? null : 'dev' }); return; }
+      if (s.gridActive && !s.modal && !s.overlay) {
+        if ((e.key === ' ' || e.key === 'Enter') && t?.tagName !== 'BUTTON') {
+          e.preventDefault();
+          if (!e.repeat) game.pressCharge();
+        }
+        return;
+      }
       if (s.modal || s.overlay || s.tourActive || s.phase === 'loading' || s.phase === 'title') return;
+      if (e.key.toLowerCase() === 'o' && !e.ctrlKey && !e.metaKey && !e.altKey) { game.toggleOverdrive(); return; }
       if (e.key === ' ' || e.key === 'Enter') {
-        if ((t as HTMLElement)?.tagName === 'BUTTON' && e.key === 'Enter') return;
+        // A focused button (the OVERDRIVE switch, stake arrows, menu buttons) keeps its own Space and Enter.
+        // Only the spin button, or nothing in particular, uses the global spin shortcut.
+        if (t?.tagName === 'BUTTON' && !t.classList.contains('spin') && !t.closest('.spin')) return;
+        if (t?.tagName === 'BUTTON' && e.key === 'Enter') return;
         e.preventDefault();
         if (e.repeat) return;
         const wasAuto = s.auto;
@@ -492,13 +638,16 @@ export function App() {
 
   const memo = useMemo(() => <IconDefs />, []);
   return (
-    <div className={`app theme-${theme}`}>
+    <div className={`app theme-${theme} ${od ? 'od-on' : ''}`}>
       {memo}
       <Environment />
       <Cabinet hostRef={hostRef} />
       <Panel />
       <AutoAnnouncer />
       <div id="board-layer" />
+      <div id="grid-layer" aria-hidden="true" />
+      <GridHud />
+      <OdAnnouncer />
       <canvas ref={fxRef} className="fx" aria-hidden="true" />
       <TourHud />
       <Overlays />

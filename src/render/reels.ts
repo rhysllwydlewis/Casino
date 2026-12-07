@@ -5,11 +5,9 @@ import type { Grid, LineWin } from '../engine/evaluate';
 import { symbolTexture } from './textures';
 import { perfLevel, reducedMotion } from './perf';
 
-export const CELL = 172;
-export const GAP = 10;
-export const PAD = 14;
-export const DESIGN_W = PAD * 2 + REELS * CELL + (REELS - 1) * GAP;
-export const DESIGN_H = PAD * 2 + ROWS * CELL;
+import { CELL, GAP, PAD, DESIGN_W, DESIGN_H } from './geometry';
+import { OverdriveLayer } from './overdriveLayer';
+export { CELL, GAP, PAD, DESIGN_W, DESIGN_H };
 const SYMBOL_SCALE = (CELL * 0.92) / 320;
 
 /** Motion profile: accelerates smoothly, runs at constant speed, then decelerates to a gentle residual speed. */
@@ -65,6 +63,8 @@ export class ReelsView {
   private spinning = false;
   private highlight: { kill: () => void }[] = [];
   private lastP: number[] = [];
+  /** OVERDRIVE reel overlays. Each one is a child of its reel, so it moves with the reel and stays aligned. */
+  readonly overdrive = new OverdriveLayer();
 
   async init(host: HTMLElement, initial: Grid): Promise<void> {
     this.app = new Application();
@@ -95,10 +95,12 @@ export class ReelsView {
       container.addChild(glow);
       const blur = new BlurFilter({ strengthX: 0, strengthY: 0, quality: 3 });
       this.reels.push({ container, strip, blur, sprites: [], visible: [], column: [], glow, tween: null, finish: null });
+      this.overdrive.attach(i, container);
       this.root.addChild(container);
       this.lastP.push(0);
     }
     this.root.addChild(this.fx);
+    this.overdrive.attachDividers(this.root, this.fx);
     this.setGrid(initial);
 
     const fit = () => {
@@ -117,6 +119,7 @@ export class ReelsView {
   }
 
   destroy() {
+    this.overdrive.destroy();
     this.killHighlights();
     this.reels.forEach((r) => r.tween?.kill());
     this.ro?.disconnect();

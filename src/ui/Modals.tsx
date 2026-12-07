@@ -8,7 +8,9 @@ import { GROUP_AWARD, PLOTS } from '../engine/freeSpins';
 import { AUTO_LOSS_CHOICES, AUTO_SPIN_CHOICES, AUTO_WIN_CHOICES } from '../game/autoplay';
 import { game } from '../game/controller';
 import { gbp, store, useGame } from '../game/store';
+import { overdriveStake } from '../engine/overdrive/stake';
 import { symbolUrl } from '../render/textures';
+import { OVERLAY_CHANCE, PG_CORE_BONUS, PG_FULL_GRID, PG_MAX_PULSES, PG_MAX_WIN, PG_PULSES, PG_REACTORS, PG_SEGMENTS, SURGE_PERMILLE, OD_STAKE_PERCENT, PG_CASH, PG_MULT, PG_OUTCOMES, PG_WEIGHT_TOTAL } from '../engine/overdrive/config';
 import { useDialogFocus } from './hooks';
 import { Icon } from './icons';
 
@@ -33,7 +35,7 @@ function Frame({ title, children, wide }: { title: string; children: ReactNode; 
           <h2>{title}</h2>
           <button className="tool" aria-label="Close" onClick={close}><Icon name="close" /></button>
         </header>
-        <div className="modal-scroll">{children}</div>
+        <div className="modal-scroll" tabIndex={0}>{children}</div>
       </div>
     </div>
   );
@@ -53,12 +55,52 @@ function LinesDiagram({ line, index }: { line: readonly number[]; index: number 
   );
 }
 
+
+/** Every figure comes from the same constants the engine uses, shown for the current stake. */
+function OverdrivePaytable({ stake }: { stake: number }) {
+  const od = overdriveStake(stake);
+  const pct = (w: number, t: number) => `${((w / t) * 100).toFixed(1)}%`;
+  const cashTotal = PG_CASH.reduce((n, c) => n + c.weight, 0);
+  const multTotal = PG_MULT.reduce((n, c) => n + c.weight, 0);
+  const label = (id: string) => ({ none: 'Nothing', one: 'One segment', two: 'Two segments', cash: 'Cash prize and one segment', mult: 'Multiplier and one segment' }[id] ?? id);
+  return (
+    <div className="prose">
+      <p className="note">With OVERDRIVE on and a base stake of <b>{gbp(stake, true)}</b>, each paid spin costs <b>{gbp(stake + od, true)}</b>: {gbp(stake, true)} base plus {gbp(od, true)} OVERDRIVE. Base wins are unchanged. Everything below is paid from the OVERDRIVE stake of {gbp(od, true)}.</p>
+      <h3>Reel overlays</h3>
+      <ul className="facts">
+        <li><span>Chance per reel (independent)</span><b>{(OVERLAY_CHANCE[0] * 100).toFixed(0)}%</b></li>
+        <li><span>0, 1 or 2 overlays</span><b>No OVERDRIVE prize</b></li>
+        <li><span>3 overlays: surge</span><b>{gbp(Math.round((od * SURGE_PERMILLE[3]) / 1000))}</b></li>
+        <li><span>4 overlays: surge</span><b>{gbp(Math.round((od * SURGE_PERMILLE[4]) / 1000))}</b></li>
+        <li><span>5 overlays</span><b>POWER GRID</b></li>
+      </ul>
+      <h3>Power Grid: what a pulse can give one open reactor</h3>
+      <ul className="facts">
+        {PG_OUTCOMES.map((o) => (<li key={o.id}><span>{label(o.id)}</span><b>{pct(o.weight, PG_WEIGHT_TOTAL)}</b></li>))}
+      </ul>
+      <h3>Cash prizes</h3>
+      <ul className="facts">
+        {PG_CASH.map((c) => (<li key={c.value}><span>{gbp(c.value * od)} ({c.value}× OVERDRIVE stake)</span><b>{pct(c.weight, cashTotal)}</b></li>))}
+      </ul>
+      <h3>Multipliers (count only on a full reactor)</h3>
+      <ul className="facts">
+        {PG_MULT.map((m) => (<li key={m.value}><span>Adds {m.value} to the reactor&apos;s multiplier</span><b>{pct(m.weight, multTotal)}</b></li>))}
+      </ul>
+      <ul className="facts">
+        <li><span>Full reactor core bonus</span><b>{gbp(PG_CORE_BONUS * od)}</b></li>
+        <li><span>All five reactors full</span><b>{gbp(PG_FULL_GRID * od)}</b></li>
+        <li><span>Feature maximum</span><b>{gbp(PG_MAX_WIN * od)}</b></li>
+      </ul>
+    </div>
+  );
+}
+
 function Paytable() {
   const stakeIdx = useGame((s) => s.stakeIndex);
   const stake = STAKES[stakeIdx];
   const lineBet = stake / LINE_COUNT;
-  const [tab, setTab] = useState<'symbols' | 'features' | 'jackpots' | 'lines'>('symbols');
-  const tabs = [['symbols', 'Symbols'], ['features', 'Features'], ['jackpots', 'Jackpots'], ['lines', 'Paylines']] as const;
+  const [tab, setTab] = useState<'symbols' | 'features' | 'overdrive' | 'jackpots' | 'lines'>('symbols');
+  const tabs = [['symbols', 'Symbols'], ['features', 'Features'], ['overdrive', 'OVERDRIVE'], ['jackpots', 'Jackpots'], ['lines', 'Paylines']] as const;
   return (
     <Frame title="Paytable" wide>
       <div className="tabs" role="tablist">
@@ -116,6 +158,7 @@ function Paytable() {
           <p>The total return from one paid spin, including every feature it starts, is capped at {MAX_WIN_MULT.toLocaleString('en-GB')}× the stake.</p>
         </div>
       )}
+      {tab === 'overdrive' && <OverdrivePaytable stake={stake} />}
       {tab === 'jackpots' && (
         <div className="jp-table">
           <p className="note">Jackpots are won during the Grand Tour. Each time the token lands on a jackpot square there is a fixed chance of winning that jackpot. The values are multiples of your stake, shown here for {gbp(stake, true)}. Nothing is adjusted according to how you have played.</p>
@@ -167,9 +210,19 @@ function Rules() {
           <li><b>Stake returned</b>: the win equals your stake.</li>
           <li><b>Partial return</b>: a win that is smaller than your stake. Your balance still went down on that spin.</li>
         </ul>
+        <h3>OVERDRIVE (optional)</h3>
+        <ul>
+          <li>The OVERDRIVE switch is off every time the page loads and is never switched on for you. It can only be changed between spins, never during a spin, a win presentation, free spins, a bonus or autoplay.</li>
+          <li>When it is on, each paid spin also costs an extra {OD_STAKE_PERCENT}% of your stake. The control panel shows the base stake, the OVERDRIVE stake and the total before you spin, and the total is taken once. Base wins are still worked out from the base stake alone.</li>
+          <li>As each reel stops it has a {(OVERLAY_CHANCE[0] * 100).toFixed(0)}% chance, independent of every other reel and of anything before, of showing an overlay. Overlays never change the symbols or their pays. Three overlays pay a small surge ({SURGE_PERMILLE[3] / 10}% of the OVERDRIVE stake), four pay {SURGE_PERMILLE[4] / 10}%, and all five start POWER GRID.</li>
+          <li>POWER GRID: {PG_REACTORS} reactors with {PG_SEGMENTS} charge segments each. You get {PG_PULSES} pulses. A pulse can give each open reactor nothing, one or two segments, or a cash prize or a multiplier (each of which also adds one segment). Whenever a pulse adds any charge your pulses are restored to {PG_PULSES}, and the feature ends after {PG_MAX_PULSES} pulses at most, or when every reactor is full.</li>
+          <li>Prizes are multiples of the OVERDRIVE stake. A full reactor adds a core bonus of {PG_CORE_BONUS}× and applies its multiplier. A multiplier on a reactor that never fills counts for nothing. All five reactors full adds the full-grid award of {PG_FULL_GRID}×. Power Grid pays at most {PG_MAX_WIN}× the OVERDRIVE stake.</li>
+          <li>Return is shown as a gross figure, then compared with the total stake of the spin. A return below the total stake is money back, not a net win, and gets no celebration.</li>
+          <li>The OVERDRIVE return to player is part of the combined figure of about 96%.  It is worked out exactly and checked by very large simulations.</li>
+        </ul>
         <h3>Keyboard</h3>
         <ul>
-          <li>Space: spin or stop. Up and Down arrows: change the stake. M: mute. F: full screen. Esc: close a window.</li>
+          <li>Space: spin or stop. Up and Down arrows: change the stake. O: OVERDRIVE on or off (between spins only). M: mute. F: full screen. Esc: close a window. In Power Grid, Space or Enter presses Charge Grid.</li>
         </ul>
         <h3>Malfunctions</h3>
         <p>Because this is a demonstration, no real value is at stake. Reset demo restores the balance and cancels anything in progress.</p>
@@ -191,6 +244,16 @@ function Settings() {
           <span>Master volume</span>
           <input type="range" min="0" max="1" step="0.01" value={s.master} onChange={(e) => set(() => audio.setMaster(Number(e.target.value)))} aria-label="Master volume" />
           <b>{Math.round(s.master * 100)}%</b>
+        </label>
+        <label className="row">
+          <span>Music volume</span>
+          <input type="range" min="0" max="1" step="0.01" value={s.musicVolume} onChange={(e) => set(() => audio.setMusicVolume(Number(e.target.value)))} aria-label="Music volume" />
+          <b>{Math.round(s.musicVolume * 100)}%</b>
+        </label>
+        <label className="row">
+          <span>Effects volume</span>
+          <input type="range" min="0" max="1" step="0.01" value={s.sfxVolume} onChange={(e) => set(() => audio.setSfxVolume(Number(e.target.value)))} aria-label="Effects volume" />
+          <b>{Math.round(s.sfxVolume * 100)}%</b>
         </label>
         <label className="row check"><span>Music</span><input type="checkbox" checked={s.music} onChange={(e) => set(() => audio.setMusic(e.target.checked))} /></label>
         <label className="row check"><span>Sound effects</span><input type="checkbox" checked={s.sfx} onChange={(e) => set(() => audio.setSfx(e.target.checked))} /></label>

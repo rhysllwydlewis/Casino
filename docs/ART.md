@@ -46,3 +46,18 @@ Every piece used this shared suffix: *professional studio product photograph, ma
 ## Why the files load at start-up
 
 An SVG drawn as an image cannot fetch other files, so each photograph has to be inlined as a data URL. Doing that at build time put about 400 kB of images into the main script. `loadArt()` fetches the files separately at start-up, so the browser caches them on their own and the main script is about half the size.
+
+## OVERDRIVE graphics library
+
+The OVERDRIVE art is **procedural**: original SVG drawn by TypeScript in `scripts/overdrive/` (`common.ts` for shared
+gradients and glows, `ui.ts` for the switch, strip, status lamps, overlays and frames, `grid.ts` for the reactors, coils,
+segments, cash and multiplier tokens and result panels). It is not photographic and was not made with an image generator.
+No reference images were available, so nothing is traced from or based on any existing artwork.
+
+| Command | Result |
+|---------|--------|
+| `npm run art:overdrive` | Rewrites every file in `src/assets/overdrive/` (38 SVG files, about 316 kB in total) |
+
+The files have transparent backgrounds. They are loaded lazily with `import.meta.glob`: `odUrl(name)` returns a URL for
+`<img>` use in the interface and `odTexture(name, w, h)` rasterises one for Pixi. Paths are relative, so the files work from a
+domain root or a sub-path.
