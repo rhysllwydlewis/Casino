@@ -1,0 +1,53 @@
+name: Railway container smoke test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: railway-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production container
+        run: docker build -t grand-fortune:ci .
+      - name: Start on a non-default Railway-style PORT
+        run: docker run -d --name grand-fortune -e PORT=8765 -p 127.0.0.1:8765:8765 grand-fortune:ci
+      - name: Check health, entry point and built assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=http://127.0.0.1:8765
+          for attempt in {1..30}; do
+            if curl --fail --silent "$base/healthz" > /tmp/health; then break; fi
+            sleep 1
+          done
+          test "$(cat /tmp/health)" = ok
+          curl --fail --silent --show-error -D /tmp/headers "$base/" -o /tmp/index.html
+          grep -qi '^cache-control: no-cache' /tmp/headers
+          grep -qi '^x-robots-tag: noindex, nofollow' /tmp/headers
+          grep -q 'id="root"' /tmp/index.html
+          # A successful HTML response alone is insufficient: the entry JS must also exist.
+          entry=$(grep -oE 'src="[^"]+\.js"' /tmp/index.html | head -n 1 | cut -d '"' -f 2)
+          test -n "$entry"
+          curl --fail --silent --show-error "$base/${entry#./}" -o /tmp/entry.js
+          test -s /tmp/entry.js
+          test "$(curl --silent -o /dev/null -w '%{http_code}' "$base/assets/nonexistent.js")" = 404
+          # Developer preview query strings must not break static index serving.
+          curl --fail --silent --show-error "$base/?dev=1" -o /tmp/dev.html
+          cmp /tmp/index.html /tmp/dev.html
+      - name: Container logs
+        if: always()
+        run: docker logs grand-fortune || true
+      - name: Cleanup
+        if: always()
+        run: docker rm -f grand-fortune || true
