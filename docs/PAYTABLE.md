@@ -9,11 +9,11 @@ All wins are in fictional credit. 25 fixed paylines, always active. Line pays ar
 
 | Symbol | 3 of a kind | 4 of a kind | 5 of a kind | 5 of a kind, × total stake |
 | --- | --- | --- | --- | --- |
-| The Tycoon | 250 | 1250 | 6000 | 240× |
+| Tycoon Hat | 250 | 1250 | 6000 | 240× |
 | Grand Hotel | 160 | 800 | 4000 | 160× |
-| Bank Vault | 140 | 550 | 2750 | 110× |
-| Diamond Key | 100 | 400 | 2000 | 80× |
-| Golden Top Hat | 80 | 270 | 1300 | 52× |
+| Money Sack | 140 | 550 | 2750 | 110× |
+| Brass Key | 100 | 400 | 2000 | 80× |
+| Silver Top Hat | 80 | 270 | 1300 | 52× |
 | Mayfair Deed | 50 | 180 | 900 | 36× |
 | Park Lane Deed | 50 | 160 | 800 | 32× |
 | Vintage Motorcar | 40 | 130 | 650 | 26× |

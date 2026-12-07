@@ -64,7 +64,9 @@ function deed(id: 'DEED_MF' | 'DEED_PL'): string {
   );
 }
 
-export const SYMBOL_SVG: Record<SymbolId, string> = {
+/** Builds every symbol. Call after loadArt(), because the SVGs embed the photographs. */
+export function buildSymbolSvgs(): Record<SymbolId, string> {
+  return {
   TEN: rank('10', 'blue', 120),
   JACK: rank('J', 'gold', 150),
   QUEEN: rank('Q', 'gold', 150),
@@ -77,7 +79,9 @@ export const SYMBOL_SVG: Record<SymbolId, string> = {
   DEED_MF: deed('DEED_MF'),
   HAT: svg(piece('hat', { w: 226, y: -16 })),
   KEY: svg(piece('key', { w: 250, y: -26, sh: 0.2 })),
-  VAULT: svg(piece('vault', { w: 238, y: -20, sh: 0.3 })),
+  VAULT: svg(`${piece('vault', { w: 238, y: -20, sh: 0.3 })}
+    <ellipse cx="100" cy="126" rx="23" ry="27" fill="#b8996a" filter="url(#blur2)"/>
+    ${text('£', { x: 100, y: 141, size: 50, w: 'k', anchor: 'middle', fill: '#2b1a08', stroke: '#2b1a08', sw: 0.8 })}`),
   HOTEL: svg(piece('hotel', { w: 216, y: 0, sh: 0.4 })),
   TYCOON: svg(piece('tycoon', { w: 232, y: -22 })),
   WILD: svg(`${piece('crown', { w: 170, y: -4 })}${banner('WILD', 138, 30, '#e3191f', 168)}`),
@@ -98,4 +102,5 @@ export const SYMBOL_SVG: Record<SymbolId, string> = {
     <image href="${ART.chest}" x="34" y="64" width="132" height="132"/></g>`),
   JACKPOT: svg(`${piece('crown', { w: 176, y: -10 })}${banner('JACKPOT', 134, 27, '#e3191f', 184)}
     ${text('£', { x: 100, y: 124, size: 40, w: 'k', anchor: 'middle', fill: '#f9d649', stroke: INK, sw: 2.2 })}`),
-};
+  };
+}

@@ -1,6 +1,7 @@
 import { Texture } from 'pixi.js';
 import { SYMBOL_IDS, type SymbolId } from '../engine/config';
-import { SYMBOL_SVG } from './symbols';
+import { loadArt } from './art';
+import { buildSymbolSvgs } from './symbols';
 
 /** Rasterises an SVG string into a canvas at the requested pixel size. */
 export async function rasterise(svg: string, px: number): Promise<HTMLCanvasElement> {
@@ -31,9 +32,11 @@ export const SYMBOL_PX = 320;
 
 /** Preloads every symbol; reports progress 0..1 so the loading screen is honest. */
 export async function loadSymbols(onProgress: (p: number) => void, px = SYMBOL_PX): Promise<void> {
+  await loadArt();
+  const svgs = buildSymbolSvgs();
   let done = 0;
   for (const id of SYMBOL_IDS) {
-    const canvas = await rasterise(SYMBOL_SVG[id], px);
+    const canvas = await rasterise(svgs[id], px);
     symbolCanvas[id] = canvas;
     const tex = Texture.from(canvas);
     tex.source.scaleMode = 'linear';
