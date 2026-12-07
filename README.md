@@ -80,6 +80,8 @@ from every simulation.
 
 ## Deploy
 
+For a persistent browser link on Railway, see [docs/RAILWAY.md](docs/RAILWAY.md). The repository includes a production Dockerfile, a static web server and a deployment smoke check. No database or API keys are required.
+
 The build is a plain static site (relative asset paths, no server, no environment variables). Copy `dist/` to any
 static host: GitHub Pages, Netlify, Cloudflare Pages, S3 plus a CDN, or `python3 -m http.server -d dist`.
 The 3D bonus needs WebGL; if it is unavailable the game still pays the pre-calculated result with a summary.
