@@ -395,6 +395,25 @@ function Intro() {
 // ------------------------------------------------------------------------------------------------------
 let spaceHold = 0;
 
+/** Tells screen reader users when autoplay starts and stops (the spin button label changes, but that is not announced). */
+function AutoAnnouncer() {
+  const auto = useGame((x) => x.auto);
+  const [text, setText] = useState('');
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    setText(auto ? 'Autoplay on. Press the spin button to stop.' : 'Autoplay off.');
+  }, [auto]);
+  return (
+    <div className="sr-only" role="status" aria-live="polite">
+      {text}
+    </div>
+  );
+}
+
 export function App() {
   const hostRef = useRef<HTMLDivElement>(null);
   const fxRef = useRef<HTMLCanvasElement>(null);
@@ -466,6 +485,7 @@ export function App() {
       <Environment />
       <Cabinet hostRef={hostRef} />
       <Panel />
+      <AutoAnnouncer />
       <div id="board-layer" />
       <canvas ref={fxRef} className="fx" aria-hidden="true" />
       <TourHud />

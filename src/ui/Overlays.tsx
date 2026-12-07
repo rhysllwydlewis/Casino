@@ -42,7 +42,9 @@ function Continue({ label = 'CONTINUE', onClick, autoFocus = true }: { label?: s
 /** Auto-closes after `ms` unless the player acts first. */
 function useAuto(ms: number, fn: () => void) {
   const ref = useRef(fn);
-  ref.current = fn;
+  useEffect(() => {
+    ref.current = fn;
+  });
   useEffect(() => {
     const t = window.setTimeout(() => ref.current(), ms);
     return () => window.clearTimeout(t);
