@@ -9,6 +9,7 @@ import { AUTO_LOSS_CHOICES, AUTO_SPIN_CHOICES, AUTO_WIN_CHOICES } from '../game/
 import { game } from '../game/controller';
 import { gbp, store, useGame } from '../game/store';
 import { symbolUrl } from '../render/textures';
+import { useDialogFocus } from './hooks';
 import { Icon } from './icons';
 
 const PAY_ORDER: SymbolId[] = ['TYCOON', 'HOTEL', 'VAULT', 'KEY', 'HAT', 'DEED_MF', 'DEED_PL', 'CAR', 'TRAIN', 'HOUSES', 'ACE', 'KING', 'QUEEN', 'JACK', 'TEN'];
@@ -22,6 +23,7 @@ const SPECIALS: { id: SymbolId; text: string }[] = [
 
 function Frame({ title, children, wide }: { title: string; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  useDialogFocus(ref); // must run first so it records the opener before the dialog takes focus
   useEffect(() => { ref.current?.focus(); }, []);
   const close = () => { audio.click(); store.set({ modal: null }); };
   return (

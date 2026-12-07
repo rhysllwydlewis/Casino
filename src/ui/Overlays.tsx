@@ -6,13 +6,15 @@ import { game } from '../game/controller';
 import { closeOverlay } from '../game/overlays';
 import { gbp, useGame, type OverlayState } from '../game/store';
 import { fx } from '../render/fx';
-import { useCountUp } from './hooks';
+import { useCountUp, useDialogFocus } from './hooks';
 
 type O<K extends NonNullable<OverlayState>['kind']> = Extract<NonNullable<OverlayState>, { kind: K }>;
 
 function Shell({ className, children, onClick, label }: { className: string; children: ReactNode; onClick?: () => void; label: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useDialogFocus(ref);
   return (
-    <div className={`overlay ${className}`} role="dialog" aria-modal="true" aria-label={label} onClick={onClick}>
+    <div ref={ref} tabIndex={-1} className={`overlay ${className}`} role="dialog" aria-modal="true" aria-label={label} onClick={onClick}>
       <div className="ov-glow" />
       <div className="ov-body" onClick={(e) => e.stopPropagation()}>{children}</div>
       <button className="ov-reset" onClick={(e) => { e.stopPropagation(); void game.resetDemo(); }}>RESET DEMO</button>

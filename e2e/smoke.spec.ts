@@ -80,6 +80,28 @@ test.describe('information screens', () => {
   });
 });
 
+test.describe('dialog focus', () => {
+  test('Tab stays inside the paytable and focus returns to its button on close', async ({ page }) => {
+    await enterGame(page);
+    const opener = page.locator('button[aria-label="Paytable"]');
+    await opener.focus();
+    await opener.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Paytable' });
+    await expect(dialog).toBeVisible();
+    for (let i = 0; i < 14; i++) {
+      await page.keyboard.press('Tab');
+      expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+    }
+    for (let i = 0; i < 14; i++) {
+      await page.keyboard.press('Shift+Tab');
+      expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
+});
+
 test.describe('Grand Tour', () => {
   test('a forced Grand Tour reaches the board and offers a roll', async ({ page }) => {
     await enterGame(page, '?dev=1');
