@@ -443,11 +443,17 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    const t = window.setInterval(() => game.checkReminder(), 5000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
       const s = store.state;
+      // Escape closes a dialog even when focus is on one of its form controls.
       if (e.key === 'Escape' && s.modal) { store.set({ modal: null }); return; }
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
       if (e.shiftKey && e.key.toLowerCase() === 'd' && s.devEnabled) { store.set({ modal: s.modal === 'dev' ? null : 'dev' }); return; }
       if (s.modal || s.overlay || s.tourActive || s.phase === 'loading' || s.phase === 'title') return;
       if (e.key === ' ' || e.key === 'Enter') {

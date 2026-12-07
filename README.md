@@ -36,6 +36,8 @@ Press **Enter the table** (this also unlocks browser audio), pick a stake with â
 | F | Full screen |
 | Esc | Close a window |
 
+Settings keeps your sound, quick-spin, autoplay and session-reminder choices in this browser (never the balance). The reminder card appears every 60 minutes by default and can be set to 15 or 30 minutes or turned off.
+
 The round buttons open the paytable, the rules, the sound settings, full screen, and **Reset demo** (restores the
 Â£10,000 balance and cancels anything in progress, including a bonus game).
 
@@ -79,6 +81,8 @@ Forced rounds are labelled **TEST ROUND**, use the normal payout code, and are e
 from every simulation.
 
 ## Deploy
+
+For a persistent browser link on Railway, see [docs/RAILWAY.md](docs/RAILWAY.md). The repository includes a production Dockerfile, a static web server and a deployment smoke check. No database or API keys are required.
 
 The build is a plain static site (relative asset paths, no server, no environment variables). Copy `dist/` to any
 static host: GitHub Pages, Netlify, Cloudflare Pages, S3 plus a CDN, or `python3 -m http.server -d dist`.

@@ -510,3 +510,10 @@ b { font-weight: 700; }
 /* Keep the street image as a soft set rather than enlarging its modest native resolution as foreground detail. */
 .env .layer.table { background-size: cover, cover; background-position: center, center; background-repeat: no-repeat; filter: blur(1px) saturate(1.02) brightness(.86); }
 @media (max-width: 520px) { .title { max-width: 94vw; } .empire-tour-art { max-height: 12vh; } }
+
+/* Session reminder */
+.modal .lead { font-size: clamp(17px, 2.6vh, 22px); font-weight: 700; color: var(--ivory); margin: 4px 0 6px; text-align: center; }
+.modal .facts li { border-bottom-color: rgba(232, 184, 58, .3); color: var(--ivory); }
+.modal .facts b { color: var(--gold-1); }
+.btn-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+.gold-btn.quiet { background: transparent; color: var(--gold-1); border: 2px solid var(--gold-2); box-shadow: none; }
