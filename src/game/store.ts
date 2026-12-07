@@ -1,4 +1,5 @@
 import { DEFAULT_AUTO, type AutoConfig } from './autoplay';
+import { DEFAULT_REMINDER_MINS } from './prefs';
 import { useSyncExternalStore } from 'react';
 import { DEFAULT_STAKE_INDEX, START_BALANCE, STAKES } from '../engine/config';
 import type { FsSpin } from '../engine/freeSpins';
@@ -7,7 +8,7 @@ import type { ChanceResult, ChestResult } from '../engine/cardFeatures';
 export type Phase = 'loading' | 'title' | 'idle' | 'spinning' | 'presenting' | 'feature' | 'resetting';
 export type Theme = 'base' | 'free' | 'bonus';
 export type MsgKind = 'info' | 'win' | 'net-win' | 'returned' | 'partial' | 'none' | 'error' | 'feature';
-export type Modal = null | 'paytable' | 'rules' | 'settings' | 'dev' | 'stakes';
+export type Modal = null | 'paytable' | 'rules' | 'settings' | 'dev' | 'stakes' | 'reminder';
 
 export interface FsHud {
   spinsLeft: number;
@@ -75,6 +76,10 @@ export interface GameState {
   auto: boolean;
   autoCount: number;
   autoCfg: AutoConfig;
+  /** Session reminder: how often it appears in minutes (0 = off), when the session began, and when it last showed. */
+  reminderMins: number;
+  sessionStart: number;
+  lastReminder: number;
 }
 
 export const initialState = (): GameState => ({
@@ -108,6 +113,9 @@ export const initialState = (): GameState => ({
   auto: false,
   autoCount: 0,
   autoCfg: { ...DEFAULT_AUTO },
+  reminderMins: DEFAULT_REMINDER_MINS,
+  sessionStart: Date.now(),
+  lastReminder: Date.now(),
 });
 
 type Listener = () => void;

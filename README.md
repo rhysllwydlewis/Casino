@@ -36,6 +36,8 @@ Press **Enter the table** (this also unlocks browser audio), pick a stake with â
 | F | Full screen |
 | Esc | Close a window |
 
+Settings keeps your sound, quick-spin, autoplay and session-reminder choices in this browser (never the balance). The reminder card appears every 60 minutes by default and can be set to 15 or 30 minutes or turned off.
+
 The round buttons open the paytable, the rules, the sound settings, full screen, and **Reset demo** (restores the
 Â£10,000 balance and cancels anything in progress, including a bonus game).
 

@@ -5,6 +5,8 @@ All notable changes to MONOPOLY: Grand Fortune. This is an unofficial, non-affil
 ## Unreleased
 
 ### Added
+- Preferences are remembered in the browser: volume, music, sound effects, mute, quick spin, the autoplay settings and the session reminder. The balance and session figures are never saved.
+- Session reminder (responsible play): every 60 minutes by default (off, 15, 30 or 60 in Settings) a card shows time played, rounds, staked, returned and the net result. It appears between rounds and stops autoplay.
 - Hold-to-autoplay: hold the spin button or Space for 0.6 seconds, or press A. Settings has the number of spins, stop on a feature, stop on a win of a chosen multiple and a loss limit. Any press stops it.
 - Photographic symbol set with a reproducible art pipeline (`scripts/art`, `docs/ART.md`) and art loaded as separately cached files.
 - Grand Tour board redesigned as a classic printed board: pale green tiles with colour bars, a red diagonal banner, marked Chance and Community Chest spaces, a silver top hat token, and larger houses and hotels.
@@ -18,6 +20,7 @@ All notable changes to MONOPOLY: Grand Fortune. This is an unofficial, non-affil
 - Main script chunk reduced from about 890 kB to about 470 kB (480 kB to 160 kB gzipped).
 
 ### Fixed
+- Escape now closes a dialog even when focus is on one of its checkboxes or selects.
 - Autoplay started by holding Space now counts the first spin towards the loss limit, and a pending Space hold is cancelled if the window loses focus.
 - Dialogs and bonus overlays now keep keyboard focus inside and return it to the button that opened them.
 - The Grand Tour board is fully visible on a phone in portrait.
