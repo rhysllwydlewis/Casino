@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ART_URL } from '../render/art';
 import { audio } from '../audio/audio';
 import { JACKPOTS, type JackpotLevel } from '../engine/config';
 import type { ChanceCard, ChestPrize } from '../engine/cardFeatures';
@@ -90,6 +91,7 @@ function TourIntro({ o }: { o: O<'tourIntro'> }) {
   return (
     <Shell className="ov-tour" label="The Grand Tour" onClick={closeOverlay}>
       <Plaque eyebrow={o.source === 'chance' ? 'CHANCE CARD' : 'THREE OR MORE JACKPOT SYMBOLS'} title="THE GRAND TOUR">
+        <img className="empire-tour-art" src={ART_URL.eBoard} alt="" />
         <div className="big-num">{o.rolls}<small>rolls</small></div>
         <p>Roll the dice around the board. Acquire properties, build houses and hotels, collect rail fares and salary, draw cards, and land on the jackpot squares.</p>
         <Continue label="TO THE BOARD" onClick={closeOverlay} />

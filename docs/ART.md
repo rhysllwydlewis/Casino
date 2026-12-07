@@ -46,3 +46,6 @@ Every piece used this shared suffix: *professional studio product photograph, ma
 ## Why the files load at start-up
 
 An SVG drawn as an image cannot fetch other files, so each photograph has to be inlined as a data URL. Doing that at build time put about 400 kB of images into the main script. `loadArt()` fetches the files separately at start-up, so the browser caches them on their own and the main script is about half the size.
+
+## Empire Edition cosmetic refresh
+The approved ChatGPT demo artwork is reused as separate WebP crops in `src/assets/empire/`. These are opaque raster crops (not transparent master sprites); the reel background is matched accordingly. The original art remains available for unmatched symbols (key, money sack, tycoon and jackpot), and the 3D property board remains interactive. The new board illustration is decorative on the tour introduction, not the live board. No fixed jackpot amounts or credits from reference screenshots are used. No engine, RNG, payout or feature logic was changed.
