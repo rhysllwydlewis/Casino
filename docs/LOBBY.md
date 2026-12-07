@@ -35,14 +35,15 @@ casino, studio or game. The featured game's logo and symbols are the game's exis
 
 ## Motion
 
-Only `transform` and `opacity` are animated. Under `prefers-reduced-motion` all lobby animation stops and the sparkle
-canvas is not drawn. The sparkle loop pauses when the tab is hidden.
+Every animation moves only `transform` or `opacity`, so none of them forces layout (hover effects use short
+transitions). Under `prefers-reduced-motion` all lobby animation stops and the sparkle canvas is not drawn. The sparkle
+loop stops drawing while the tab is hidden.
 
 ## How it plugs in
 
-- `src/lobby/` holds the lobby; `src/styles/lobby.css` holds its styles (all lobby classes are prefixed or scoped under
-  `.lobby` so they cannot clash with the game's styles. Two clashes were found and fixed during the build).
-- `App.tsx` shows the lobby first and sets `inert` on the game until it closes. When it closes, focus moves to the
+- `src/lobby/` holds the lobby; `src/styles/lobby.css` holds its styles. Its class names were checked against
+  `main.css` and `overdrive.css`; two clashes (`.marquee`, `.jp-grand`) were found and renamed.
+- `App.tsx` shows the lobby first, sets `inert` on the game until it closes, and ignores all keyboard shortcuts while it is open. When it closes, focus moves to the
   title card's Enter button.
 - Tests: `e2e/lobby.spec.ts` checks that Play is the only interactive element, tiles do nothing, the lobby opens first,
   keyboard use, the demo wording, an axe scan and reduced motion. The other end-to-end tests and the screenshot

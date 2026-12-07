@@ -4,6 +4,7 @@
  * transforms and opacity. Each animated element sits inside a positioned <g> so the CSS transform never fights the
  * SVG transform attribute.
  */
+import { useId } from 'react';
 import type { ArtKey } from './games';
 
 export function LobbyDefs() {
@@ -505,14 +506,16 @@ function Sym({ k }: { k: number }) {
   }
 }
 function Reels() {
+  // Each copy of this picture needs its own clip id, or later copies would reference the first one.
+  const clip = 'reels-clip-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
   return (
     <svg viewBox="0 0 200 200">
       <rect x="20" y="30" width="160" height="140" rx="16" fill="url(#lg-red)" stroke="url(#lg-gold)" strokeWidth="5" />
       <rect x="32" y="42" width="136" height="116" rx="8" fill="#0d0710" />
-      <clipPath id="reels-clip">
+      <clipPath id={clip}>
         <rect x="32" y="42" width="136" height="116" rx="8" />
       </clipPath>
-      <g clipPath="url(#reels-clip)">
+      <g clipPath={`url(#${clip})`}>
         {[0, 1, 2].map((c) => (
           <g key={c} transform={`translate(${38 + c * 44} 42)`}>
             <g className="reelscroll" style={{ animationDuration: `${2.6 + c * 0.7}s` }}>

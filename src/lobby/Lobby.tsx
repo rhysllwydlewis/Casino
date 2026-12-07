@@ -167,9 +167,16 @@ function Hero({ onPlay, leaving }: { onPlay: () => void; leaving: boolean }) {
         el.style.setProperty('--py', y.toFixed(3));
       });
     };
+    const leave = () => {
+      cancelAnimationFrame(raf);
+      el.style.setProperty('--px', '0');
+      el.style.setProperty('--py', '0');
+    };
     el.addEventListener('pointermove', move);
+    el.addEventListener('pointerleave', leave);
     return () => {
       el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerleave', leave);
       cancelAnimationFrame(raf);
     };
   }, []);

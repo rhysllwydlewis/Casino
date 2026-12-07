@@ -573,6 +573,10 @@ export function App() {
   const od = useGame((s) => s.od && !s.fs);
   // The lobby is the first screen. The game loads behind it, so it is usually ready by the time Play is pressed.
   const [lobby, setLobby] = useState(true);
+  const lobbyOpen = useRef(true);
+  useEffect(() => {
+    lobbyOpen.current = lobby;
+  }, [lobby]);
 
   useEffect(() => {
     if (started.current) return;
@@ -593,6 +597,8 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       const s = store.state;
+      // The lobby is the only thing on screen while it is open: no game shortcuts, including developer ones.
+      if (lobbyOpen.current) return;
       // Escape closes a dialog even when focus is on one of its form controls.
       if (e.key === 'Escape' && s.modal) { store.set({ modal: null }); return; }
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
@@ -662,27 +668,27 @@ export function App() {
   const memo = useMemo(() => <IconDefs />, []);
   return (
     <>
-    <div className={`app theme-${theme} ${od ? 'od-on' : ''}`} inert={lobby}>
-      {memo}
-      <Environment />
-      <Cabinet hostRef={hostRef} />
-      <Panel />
-      <AutoAnnouncer />
-      <div id="board-layer" />
-      <div id="grid-layer" aria-hidden="true" />
-      <GridHud />
-      <OdAnnouncer />
-      <canvas ref={fxRef} className="fx" aria-hidden="true" />
-      <TourHud />
-      <Overlays />
-      <Modals />
-      {devEnabled && !modal && (
-        <button className="dev-tab" onClick={() => store.set({ modal: 'dev' })} aria-label="Open developer tools"><Icon name="wrench" size={20} /></button>
-      )}
-      {devEnabled && modal === 'dev' && <DevPanel />}
-      <Intro lobbyOpen={lobby} />
-    </div>
-    {lobby && <Lobby onEnter={() => setLobby(false)} />}
+      <div className={`app theme-${theme} ${od ? 'od-on' : ''}`} inert={lobby}>
+        {memo}
+        <Environment />
+        <Cabinet hostRef={hostRef} />
+        <Panel />
+        <AutoAnnouncer />
+        <div id="board-layer" />
+        <div id="grid-layer" aria-hidden="true" />
+        <GridHud />
+        <OdAnnouncer />
+        <canvas ref={fxRef} className="fx" aria-hidden="true" />
+        <TourHud />
+        <Overlays />
+        <Modals />
+        {devEnabled && !modal && (
+          <button className="dev-tab" onClick={() => store.set({ modal: 'dev' })} aria-label="Open developer tools"><Icon name="wrench" size={20} /></button>
+        )}
+        {devEnabled && modal === 'dev' && <DevPanel />}
+        <Intro lobbyOpen={lobby} />
+      </div>
+      {lobby && <Lobby onEnter={() => setLobby(false)} />}
     </>
   );
 }
