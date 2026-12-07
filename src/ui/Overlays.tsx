@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ART_URL } from '../render/art';
 import { audio } from '../audio/audio';
 import { JACKPOTS, type JackpotLevel } from '../engine/config';
 import type { ChanceCard, ChestPrize } from '../engine/cardFeatures';
@@ -90,6 +91,7 @@ function TourIntro({ o }: { o: O<'tourIntro'> }) {
   return (
     <Shell className="ov-tour" label="The Grand Tour" onClick={closeOverlay}>
       <Plaque eyebrow={o.source === 'chance' ? 'CHANCE CARD' : 'THREE OR MORE JACKPOT SYMBOLS'} title="THE GRAND TOUR">
+        <img className="empire-tour-art" src={ART_URL.eBoard} alt="" onError={(e) => { e.currentTarget.hidden = true; }} />
         <div className="big-num">{o.rolls}<small>rolls</small></div>
         <p>Roll the dice around the board. Acquire properties, build houses and hotels, collect rail fares and salary, draw cards, and land on the jackpot squares.</p>
         <Continue label="TO THE BOARD" onClick={closeOverlay} />
@@ -162,7 +164,7 @@ function Chest({ o }: { o: O<'chest'> }) {
                 onClick={() => open(i)}
               >
                 <span className="lid" />
-                <span className="box" />
+                <span className="box"><img src={ART_URL.eChest} alt="" onError={(e) => { e.currentTarget.hidden = true; }} /></span>
                 <span className="prize">{prize ? prizeLabel(prize, stake) : ''}</span>
               </button>
             );
@@ -211,7 +213,7 @@ function Chance({ o }: { o: O<'chance'> }) {
             const t = c ? cardText(c, stake) : null;
             return (
               <button key={i} className={`chance-card ${shown ? 'flip' : ''} ${!shown && finished ? 'dim flip' : ''}`} disabled={shown || finished} aria-label={shown ? `Card ${i + 1}: ${t!.head}` : `Card ${i + 1}, face down`} onClick={() => flip(i)}>
-                <span className="face back"><i>?</i></span>
+                <span className="face back"><i>?</i><img src={ART_URL.eChance} alt="" onError={(e) => { e.currentTarget.hidden = true; }} /></span>
                 <span className="face front"><b>{t?.head}</b><em>{t?.text}</em></span>
               </button>
             );

@@ -15,7 +15,16 @@ import { Modals } from './Modals';
 import { Overlays } from './Overlays';
 
 const BEAMS = beamsLayer();
-const LOGO = logoSvg();
+const LOGO_FALLBACK = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(logoSvg());
+
+function BrandLogo() {
+  return <img src={ART_URL.eLogo} alt="MON-OPOLY: Grand Fortune" onError={(e) => {
+    const el = e.currentTarget;
+    if (el.dataset.fallback) return;
+    el.dataset.fallback = 'true';
+    el.src = LOGO_FALLBACK;
+  }} />;
+}
 
 // ------------------------------------------------------------------------------------------------------
 // Environment: layered London scene with pointer parallax
@@ -56,7 +65,7 @@ function Environment() {
   }, []);
   return (
     <div ref={ref} className={`env theme-${theme}`} aria-hidden="true">
-      <div className="layer table" style={{ ['--d' as string]: 0.5, backgroundImage: `url(${ART_URL.table})` }} />
+      <div className="layer table" style={{ ['--d' as string]: 0.5, backgroundImage: `url(${ART_URL.eStreet}), url(${ART_URL.table})` }} />
       <div className="layer beams" style={{ ['--d' as string]: 0.7 }} dangerouslySetInnerHTML={{ __html: BEAMS }} />
       <div className="vignette" />
     </div>
@@ -138,7 +147,7 @@ function Cabinet({ hostRef }: { hostRef: React.RefObject<HTMLDivElement | null> 
   return (
     <main className={`cabinet theme-${theme}`}>
       <header className="title">
-        <div className="logo" dangerouslySetInnerHTML={{ __html: LOGO }} role="img" aria-label="Monopoly Grand Fortune" />
+        <div className="logo"><BrandLogo /></div>
       </header>
       {fsActive ? <FsHud /> : <JackpotBar />}
       <section className="reel-area">
@@ -245,6 +254,7 @@ function SpinButton() {
       <span className="spin-hold" />
       <span className="spin-core">
         <Icon name={auto ? 'stop' : phase === 'spinning' ? 'stop' : 'spin'} size={46} />
+        {phase === 'idle' && !auto && !broke && <img className="empire-spin-art" src={ART_URL.eSpin} alt="" onError={(e) => { e.currentTarget.hidden = true; }} />}
         <em>{label}</em>
         {auto && <small className="auto-count">{cfgSpins > 0 ? `${autoCount}/${cfgSpins}` : autoCount}</small>}
       </span>
@@ -369,7 +379,7 @@ function Intro() {
   return (
     <div className={`intro ${leaving ? 'leaving' : ''}`}>
       <div className="intro-inner">
-        <div className="intro-logo" dangerouslySetInnerHTML={{ __html: LOGO }} />
+        <div className="intro-logo"><BrandLogo /></div>
         <div className="intro-tag">An unofficial fictional-credit demonstration</div>
         {!ready ? (
           <div className="loader" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p * 100)}>
